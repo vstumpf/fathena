@@ -34,7 +34,7 @@
 
 using namespace rathena;
 
-std::unordered_map<int32, std::shared_ptr<MapGuild>> guild_db;
+std::unordered_map<int32, std::shared_ptr<Guild>> guild_db;
 CastleDatabase castle_db;
 
 static DBMap* guild_expcache_db; // uint32 char_id -> struct guild_expcache*
@@ -518,12 +518,12 @@ void CastleDatabase::loadingFinished(){
 }
 
 /// lookup: guild id -> guild
-std::shared_ptr<MapGuild> guild_search(int32 guild_id) {
+std::shared_ptr<Guild> guild_search(int32 guild_id) {
 	return util::umap_find(guild_db, guild_id);
 }
 
 /// lookup: guild name -> guild
-std::shared_ptr<MapGuild> guild_searchname(const char* str) {
+std::shared_ptr<Guild> guild_searchname(const char* str) {
 	if (!str)
 		return nullptr;
 	for (const auto &it : guild_db) {
@@ -538,7 +538,7 @@ std::shared_ptr<MapGuild> guild_searchname(const char* str) {
  * Helper function to find a guild via a string
  * The string might be a guild_id, so test names first then id
 */
-std::shared_ptr<MapGuild> guild_searchnameid(const char *str) {
+std::shared_ptr<Guild> guild_searchnameid(const char *str) {
 	if (!str)
 		return nullptr;
 
@@ -573,11 +573,11 @@ std::shared_ptr<guild_castle> CastleDatabase::find_by_clientid( uint16 client_id
 	return nullptr;
 }
 
-map_session_data* guild_getavailablesd(const struct mmo_guild &g) {
+map_session_data* Guild::findOnlinePlayer() const {
 	int32 i;
 
-	ARR_FIND( 0, g.max_member, i, g.member[i].sd != nullptr );
-	return( i < g.max_member ) ? g.member[i].sd : nullptr;
+	ARR_FIND( 0, guild.max_member, i, guild.member[i].sd != nullptr );
+	return( i < guild.max_member ) ? guild.member[i].sd : nullptr;
 }
 
 /// lookup: player AID/CID -> member index
@@ -829,7 +829,7 @@ int32 guild_recv_info(const struct mmo_guild &sg) {
 	auto g = guild_search(sg.guild_id);
 
 	if (!g) {
-		g = std::make_shared<MapGuild>();
+		g = std::make_shared<Guild>();
 		guild_new = true;
 		guild_db.insert({sg.guild_id, g});
 		before = sg;
@@ -1099,25 +1099,25 @@ void guild_member_joined(map_session_data *sd) {
 	}
 }
 
+int32 Guild::guildId() const {
+	return guild.guild_id;
+}
+
 /*==========================================
  * Add a player to a given guild_id
  *----------------------------------------*/
-int32 guild_member_added(int32 guild_id,uint32 account_id,uint32 char_id,int32 flag) {
-	map_session_data *sd= map_id2sd(account_id),*sd2;
-	auto g = guild_search(guild_id);
-
-	if (!g)
-		return 0;
+int32 Guild::memberAdded(uint32 account_id, uint32 char_id, int32 flag) {
+	map_session_data *sd = map_id2sd(account_id);
 
 	if(sd==nullptr || sd->guild_invite==0){
 	// cancel if player not present or invalide guild_id invitation
 		if (flag == 0) {
 			ShowError("guild: member added error %d is not online\n",account_id);
- 			intif_guild_leave(guild_id,account_id,char_id,0,"** Data Error **");
+ 			intif_guild_leave(guildId(), account_id, char_id, 0, "** Data Error **");
 		}
 		return 0;
 	}
-	sd2 = map_id2sd(sd->guild_invite_account);
+	auto sd2 = map_id2sd(sd->guild_invite_account);
 	sd->guild_invite = 0;
 	sd->guild_invite_account = 0;
 
@@ -1128,9 +1128,9 @@ int32 guild_member_added(int32 guild_id,uint32 account_id,uint32 char_id,int32 f
 	}
 
 	//if all ok add player to guild
-	sd->status.guild_id = g->guild.guild_id;
-	sd->guild_emblem_id = g->guild.emblem_id;
-	sd->guild = g;
+	sd->status.guild_id = guild.guild_id;
+	sd->guild_emblem_id = guild.emblem_id;
+	sd->guild = shared_from_this();
 	//Packets which were sent in the previous 'guild_sent' implementation.
 	clif_guild_belonginfo( *sd );
 	clif_guild_notice( *sd );
@@ -1144,8 +1144,8 @@ int32 guild_member_added(int32 guild_id,uint32 account_id,uint32 char_id,int32 f
 	// Update display name
 	clif_name_area(sd);
 
-	if (g->instance_id > 0)
-		instance_reqinfo(sd, g->instance_id);
+	if (instance_id > 0)
+		instance_reqinfo(sd, instance_id);
 
 	return 0;
 }
@@ -1246,25 +1246,21 @@ bool guild_expulsion( map_session_data& sd, int32 guild_id, uint32 account_id, u
 * @param name
 * @param mes
 */
-int32 guild_member_withdraw(int32 guild_id, uint32 account_id, uint32 char_id, int32 flag, const char* name, const char* mes) {
+int32 Guild::memberWithdrawn(uint32 account_id, uint32 char_id, int32 flag, const char* name, const char* mes) {
 	int32 i;
-	auto g = guild_search(guild_id);
 	map_session_data* sd = map_charid2sd(char_id);
 	map_session_data* online_member_sd;
 
-	if (!g)
-		return 0; // no such guild (error!)
-
-	i = guild_getindex(g->guild, account_id, char_id);
+	i = guild_getindex(guild, account_id, char_id);
 	if( i == -1 )
 		return 0; // not a member (inconsistency!)
 
 #ifdef BOUND_ITEMS
 	//Guild bound item check
-	guild_retrieveitembound(char_id,account_id,guild_id);
+	guild_retrieveitembound(char_id,account_id, guildId());
 #endif
 
-	online_member_sd = guild_getavailablesd(g->guild);
+	online_member_sd = findOnlinePlayer();
 	if(online_member_sd == nullptr)
 		return 0; // noone online to inform
 
@@ -1275,11 +1271,11 @@ int32 guild_member_withdraw(int32 guild_id, uint32 account_id, uint32 char_id, i
 		clif_guild_expulsion( *online_member_sd, name, char_id, mes );
 
 	// remove member from guild
-	memset(&g->guild.member[i],0,sizeof(struct guild_member));
+	memset(&guild.member[i],0,sizeof(struct guild_member));
 	clif_guild_memberlist( *online_member_sd );
 
 	// update char, if online
-	if(sd != nullptr && sd->status.guild_id == guild_id) {
+	if(sd != nullptr && sd->status.guild_id == guildId()) {
 		// do stuff that needs the guild_id first, BEFORE we wipe it
 		if (sd->state.storage_flag == 2) //Close the guild storage.
 			storage_guild_storageclose(sd);
@@ -1289,11 +1285,11 @@ int32 guild_member_withdraw(int32 guild_id, uint32 account_id, uint32 char_id, i
 		sd->guild = nullptr;
 		sd->guild_emblem_id = 0;
 
-		if (g->instance_id) {
+		if (instance_id) {
 			struct map_data *mapdata = map_getmapdata(sd->m);
 
 			// User was on the instance map of the guild
-			if( g->instance_id == mapdata->instance_id ){
+			if( instance_id == mapdata->instance_id ){
 				pc_setpos_savepoint( *sd );
 			}
 		}
@@ -1436,7 +1432,7 @@ int32 guild_recv_memberinfoshort(int32 guild_id,uint32 account_id,uint32 char_id
 	g->guild.member[idx].sd = guild_sd_check(guild_id, account_id, char_id);
 
 	if(oldonline!=online)
-		clif_guild_memberlogin_notice(g->guild, idx, online);
+		clif_guild_memberlogin_notice(*g, idx, online);
 
 	if(!g->guild.member[idx].sd)
 		return 0;
@@ -1465,7 +1461,11 @@ int32 guild_send_message(map_session_data *sd, const char *mes, size_t len) {
 	if(sd->status.guild_id==0)
 		return 0;
 	intif_guild_message(sd->status.guild_id,sd->status.account_id,mes,len);
-	guild_recv_message(sd->status.guild_id,sd->status.account_id,mes,len);
+
+	auto g = guild_search(sd->status.guild_id);
+	if (g) {
+		g->messageReceived(sd->status.account_id, std::string_view(mes, len));
+	}
 
 	// Chat logging type 'G' / Guild Chat
 	log_chat(LOG_CHAT_GUILD, sd->status.guild_id, sd->status.char_id, sd->status.account_id, mapindex_id2name(sd->mapindex), sd->x, sd->y, nullptr, mes);
@@ -1476,11 +1476,8 @@ int32 guild_send_message(map_session_data *sd, const char *mes, size_t len) {
 /*====================================================
  * Guild receive a message, will be displayed to whole member
  *---------------------------------------------------*/
-int32 guild_recv_message( int32 guild_id, uint32 account_id, const char *mes, size_t len ){
-	auto g = guild_search(guild_id);
-	if (!g)
-		return 0;
-	clif_guild_message(g->guild,mes,len);
+int32 Guild::messageReceived(uint32 account_id, std::string_view mes) {
+	clif_guild_message(*this, mes.data(), mes.size());
 	return 0;
 }
 
@@ -1494,14 +1491,14 @@ int32 guild_change_memberposition(int32 guild_id,uint32 account_id,uint32 char_i
 /*====================================================
  * Notification of new position for member
  *---------------------------------------------------*/
-int32 guild_memberposition_changed(struct mmo_guild &g,int32 idx,int32 pos) {
+int32 Guild::memberPositionChanged(int32 idx,int32 pos) {
 
-	g.member[idx].position=pos;
-	clif_guild_memberpositionchanged(g,idx);
+	guild.member[idx].position=pos;
+	clif_guild_memberpositionchanged(*this,idx);
 
 	// Update char position in client [LuzZza]
-	if(g.member[idx].sd != nullptr)
-		clif_guild_position_selected(*g.member[idx].sd);
+	if(guild.member[idx].sd != nullptr)
+		clif_guild_position_selected(*guild.member[idx].sd);
 	return 0;
 }
 
@@ -1521,18 +1518,14 @@ int32 guild_change_position(int32 guild_id,int32 idx, int32 mode, int32 exp_mode
 /*====================================================
  * Notification of member has changed his guild title
  *---------------------------------------------------*/
-int32 guild_position_changed(int32 guild_id,int32 idx,struct guild_position *p) {
-	auto g = guild_search(guild_id);
-	int32 i;
-	if(g==nullptr)
-		return 0;
-	memcpy(&g->guild.position[idx],p,sizeof(struct guild_position));
-	clif_guild_positionchanged(g->guild,idx);
+int32 Guild::positionChanged(int32 idx,struct guild_position *p) {
+	memcpy(&guild.position[idx], p, sizeof(struct guild_position));
+	clif_guild_positionchanged(*this,idx);
 
 	// Update char name in client [LuzZza]
-	for(i=0;i<g->guild.max_member;i++)
-		if(g->guild.member[i].position == idx && g->guild.member[i].sd != nullptr)
-			clif_guild_position_selected(*g->guild.member[i].sd);
+	for (int32 i = 0; i < guild.max_member; i++)
+		if(guild.member[i].position == idx && guild.member[i].sd != nullptr)
+			clif_guild_position_selected(*guild.member[i].sd);
 	return 0;
 }
 
@@ -1550,19 +1543,15 @@ int32 guild_change_notice(map_session_data *sd,int32 guild_id,const char *mes1,c
 /*====================================================
  * Notification of guild has changed his notice
  *---------------------------------------------------*/
-int32 guild_notice_changed(int32 guild_id,const char *mes1,const char *mes2) {
-	int32 i;
-	auto g = guild_search(guild_id);
-	if (!g)
-		return 0;
+int32 Guild::noticeChanged(std::string_view mes1, std::string_view mes2) {
+	memcpy(guild.mes1, mes1.data(), MAX_GUILDMES1);
+	memcpy(guild.mes2, mes2.data(), MAX_GUILDMES2);
 
-	memcpy(g->guild.mes1,mes1,MAX_GUILDMES1);
-	memcpy(g->guild.mes2,mes2,MAX_GUILDMES2);
-
-	for(i=0;i<g->guild.max_member;i++){
-		map_session_data *sd = g->guild.member[i].sd;
-		if(sd != nullptr)
-			clif_guild_notice( *sd );
+	for (int32 i = 0; i < guild.max_member; i++) {
+		map_session_data *sd = guild.member[i].sd;
+		if (sd != nullptr) {
+			clif_guild_notice(*sd);
+		}
 	}
 	return 0;
 }
@@ -1606,29 +1595,26 @@ int32 guild_change_emblem_version( map_session_data& sd, int32 version ){
 /*====================================================
  * Notification of guild emblem changed
  *---------------------------------------------------*/
-int32 guild_emblem_changed(int32 len,int32 guild_id,int32 emblem_id,const char *data) {
+int32 Guild::emblemChanged(int32 len, int32 emblem_id, const char *data) {
 	int32 i;
 	map_session_data *sd;
-	auto g = guild_search(guild_id);
-	if (!g)
-		return 0;
 
 	if (data != nullptr)
-		memcpy(g->guild.emblem_data,data,len);
-	g->guild.emblem_len=len;
-	g->guild.emblem_id=emblem_id;
+		memcpy(guild.emblem_data,data,len);
+	guild.emblem_len=len;
+	guild.emblem_id=emblem_id;
 
-	for(i=0;i<g->guild.max_member;i++){
-		if((sd=g->guild.member[i].sd)!=nullptr){
+	for(i=0;i<guild.max_member;i++){
+		if((sd=guild.member[i].sd)!=nullptr){
 			sd->guild_emblem_id=emblem_id;
 			clif_guild_belonginfo( *sd );
-			clif_guild_emblem(*sd, g->guild);
+			clif_guild_emblem(*sd, guild);
 			clif_guild_emblem_area(sd);
 		}
 	}
 	{// update guardians (mobs)
 		for (const auto &it : castle_db) {
-			if( it.second->guild_id != guild_id )
+			if( it.second->guild_id != guildId() )
 				continue;
 			// update permanent guardians
 			for( i = 0; i < ARRAYLENGTH(it.second->guardian); ++i )
@@ -1652,7 +1638,7 @@ int32 guild_emblem_changed(int32 len,int32 guild_id,int32 emblem_id,const char *
 	}
 	{// update npcs (flags or other npcs that used flagemblem to attach to this guild)
 		for( i = 0; i < guild_flags_count; i++ ) {
-			if( guild_flags[i] && guild_flags[i]->u.scr.guild_id == guild_id ) {
+			if( guild_flags[i] && guild_flags[i]->u.scr.guild_id == guildId() ) {
 				clif_guild_emblem_area(guild_flags[i]);
 			}
 		}
@@ -1751,16 +1737,15 @@ void guild_skillup(map_session_data* sd, uint16 skill_id) {
 /*====================================================
  * Notification of guildskill skill_id increase request
  *---------------------------------------------------*/
-int32 guild_skillupack(int32 guild_id,uint16 skill_id,uint32 account_id) {
+int32 Guild::skillUpped(uint16 skill_id, uint32 account_id) {
 	map_session_data *sd = map_id2sd(account_id);
-	auto g = guild_search(guild_id);
 	int32 i;
 	int16 idx = guild_skill_get_index(skill_id);
 
-	if (g == nullptr || idx == -1)
+	if (idx == -1)
 		return 0;
-	if (sd != nullptr) {
-		uint16 lv = g->guild.skill[idx].lv;
+	if (sd) {
+		uint16 lv = guild.skill[idx].lv;
 		int32 range = skill_get_range(skill_id, lv);
 		clif_skillup( *sd, skill_id,lv, range, true );
 
@@ -1770,14 +1755,14 @@ int32 guild_skillupack(int32 guild_id,uint16 skill_id,uint32 account_id) {
 			case GD_GLORYWOUNDS:
 			case GD_SOULCOLD:
 			case GD_HAWKEYES:
-					guild_guildaura_refresh(sd,skill_id,g->guild.skill[idx].lv);
+					guild_guildaura_refresh(sd,skill_id,guild.skill[idx].lv);
 				break;
 		}
 	}
 
 	// Inform all members
-	for (i = 0; i < g->guild.max_member; i++)
-		if ((sd = g->guild.member[i].sd) != nullptr)
+	for (i = 0; i < guild.max_member; i++)
+		if ((sd = guild.member[i].sd) != nullptr)
 			clif_guild_skillinfo( *sd );
 
 	return 0;
@@ -2146,19 +2131,18 @@ void castle_guild_broken_sub(int32 guild_id) {
 }
 
 //Invoked on /breakguild "Guild name"
-int32 guild_broken(int32 guild_id,int32 flag) {
-	auto g = guild_search(guild_id);
+int32 Guild::broken(int32 flag) {
 	int32 i;
 
-	if (flag != 0 || g == nullptr)
+	if (flag != 0)
 		return 0;
 
-	for (i = 0; i < g->guild.max_member; i++){	// Destroy all relationships
-		map_session_data *sd = g->guild.member[i].sd;
+	for (i = 0; i < guild.max_member; i++){	// Destroy all relationships
+		map_session_data *sd = guild.member[i].sd;
 		if(sd != nullptr){
 			if(sd->state.storage_flag == 2)
 				storage_guild_storage_quit(sd,1);
-			sd->status.guild_id=0;
+			sd->status.guild_id = 0;
 			sd->guild = nullptr;
 			sd->state.gmaster_flag = 0;
 			clif_guild_broken( *sd, 0 );
@@ -2174,15 +2158,15 @@ int32 guild_broken(int32 guild_id,int32 flag) {
 	for (auto &it : guild_db) {
 		if (!it.second)
 			continue;
-		guild_broken_sub(it.second->guild, guild_id);
+		guild_broken_sub(it.second->guild, guildId());
 	}
 
-	castle_guild_broken_sub(guild_id);
-	storage_guild_delete(guild_id);
+	castle_guild_broken_sub(guildId());
+	storage_guild_delete(guildId());
 	if( channel_config.ally_tmpl.name[0] ) {
-		channel_delete(g->channel,false);
+		channel_delete(channel,false);
 	}
-	guild_db.erase(guild_id);
+	guild_db.erase(guildId());
 	return 0;
 }
 
@@ -2226,58 +2210,53 @@ bool guild_gm_change( int32 guild_id, uint32 char_id, bool showMessage ){
 * @param account_id
 * @param char_id
 */
-int32 guild_gm_changed(int32 guild_id, uint32 account_id, uint32 char_id, time_t time) {
+int32 Guild::masterChanged(uint32 account_id, uint32 char_id, time_t time) {
 	struct guild_member gm;
 	int32 pos, i;
 
-	auto g = guild_search(guild_id);
-
-	if (!g)
-		return 0;
-
-	for(pos=0; pos<g->guild.max_member && !(
-		g->guild.member[pos].account_id==account_id &&
-		g->guild.member[pos].char_id==char_id);
+	for(pos=0; pos<guild.max_member && !(
+		guild.member[pos].account_id==account_id &&
+		guild.member[pos].char_id==char_id);
 		pos++);
 
-	if (pos == 0 || pos == g->guild.max_member) return 0;
+	if (pos == 0 || pos == guild.max_member) return 0;
 
-	memcpy(&gm, &g->guild.member[pos], sizeof (struct guild_member));
-	memcpy(&g->guild.member[pos], &g->guild.member[0], sizeof(struct guild_member));
-	memcpy(&g->guild.member[0], &gm, sizeof(struct guild_member));
+	memcpy(&gm, &guild.member[pos], sizeof (struct guild_member));
+	memcpy(&guild.member[pos], &guild.member[0], sizeof(struct guild_member));
+	memcpy(&guild.member[0], &gm, sizeof(struct guild_member));
 
-	g->guild.member[pos].position = g->guild.member[0].position;
-	g->guild.member[0].position = 0; //Position 0: guild Master.
-	strcpy(g->guild.master, g->guild.member[0].name);
+	guild.member[pos].position = guild.member[0].position;
+	guild.member[0].position = 0; //Position 0: guild Master.
+	strcpy(guild.master, guild.member[0].name);
 
-	if (g->guild.member[pos].sd && g->guild.member[pos].sd->fd) {
-		clif_displaymessage(g->guild.member[pos].sd->fd, msg_txt(g->guild.member[pos].sd,678)); //"You no longer are the Guild Master."
-		g->guild.member[pos].sd->state.gmaster_flag = 0;
-		clif_name_area(g->guild.member[pos].sd);
+	if (guild.member[pos].sd && guild.member[pos].sd->fd) {
+		clif_displaymessage(guild.member[pos].sd->fd, msg_txt(guild.member[pos].sd,678)); //"You no longer are the Guild Master."
+		guild.member[pos].sd->state.gmaster_flag = 0;
+		clif_name_area(guild.member[pos].sd);
 	}
 
-	if (g->guild.member[0].sd && g->guild.member[0].sd->fd) {
-		clif_displaymessage(g->guild.member[0].sd->fd, msg_txt(g->guild.member[pos].sd,679)); //"You have become the Guild Master!"
-		g->guild.member[0].sd->state.gmaster_flag = 1;
-		clif_name_area(g->guild.member[0].sd);
+	if (guild.member[0].sd && guild.member[0].sd->fd) {
+		clif_displaymessage(guild.member[0].sd->fd, msg_txt(guild.member[pos].sd,679)); //"You have become the Guild Master!"
+		guild.member[0].sd->state.gmaster_flag = 1;
+		clif_name_area(guild.member[0].sd);
 		//Block his skills to prevent abuse.
 #ifndef RENEWAL
 		if (battle_config.guild_skill_relog_delay)
-			guild_block_skill(g->guild.member[0].sd, battle_config.guild_skill_relog_delay);
+			guild_block_skill(guild.member[0].sd, battle_config.guild_skill_relog_delay);
 #endif
 	}
 
 	// announce the change to all guild members
-	for( i = 0; i < g->guild.max_member; i++ ) {
-		if( g->guild.member[i].sd ){
-			clif_guild_basicinfo( *g->guild.member[i].sd );
-			clif_guild_memberlist( *g->guild.member[i].sd );
-			clif_guild_belonginfo( *g->guild.member[i].sd ); // Update clientside guildmaster flag
+	for( i = 0; i < guild.max_member; i++ ) {
+		if( guild.member[i].sd ){
+			clif_guild_basicinfo( *guild.member[i].sd );
+			clif_guild_memberlist( *guild.member[i].sd );
+			clif_guild_belonginfo( *guild.member[i].sd ); // Update clientside guildmaster flag
 		}
 	}
 
 	// Store changing time
-	g->guild.last_leader_change = time;
+	guild.last_leader_change = time;
 
 	return 1;
 }

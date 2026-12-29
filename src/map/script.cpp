@@ -14317,7 +14317,7 @@ BUILDIN_FUNC(failedremovecards) {
 BUILDIN_FUNC(mapwarp)	// Added by RoVeRT
 {
 	int32 x,y,m,check_val=0,check_ID=0,i=0;
-	std::shared_ptr<MapGuild> g;
+	std::shared_ptr<Guild> g;
 	struct party_data *p = nullptr;
 	const char *str;
 	const char *mapname;

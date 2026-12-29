@@ -305,7 +305,7 @@ void instance_getsd(int32 instance_id, map_session_data *&sd, enum send_target *
 			(*target) = SELF;
 			break;
 		case IM_GUILD:
-			sd = guild_getavailablesd(guild_search(idata->owner_id)->guild);
+			sd = guild_search(idata->owner_id)->findOnlinePlayer();
 			(*target) = GUILD;
 			break;
 		case IM_PARTY:
@@ -348,7 +348,7 @@ static TIMER_FUNC(instance_subscription_timer){
 
 	map_session_data *sd;
 	struct party_data *pd;
-	std::shared_ptr<MapGuild> gd;
+	std::shared_ptr<Guild> gd;
 	struct clan *cd;
 	e_instance_mode mode = idata->mode;
 
@@ -615,7 +615,7 @@ int32 instance_create(int32 owner_id, const char *name, e_instance_mode mode) {
 
 	map_session_data *sd = nullptr;
 	struct party_data *pd;
-	std::shared_ptr<MapGuild> gd;
+	std::shared_ptr<Guild> gd;
 	struct clan* cd;
 
 	switch(mode) {
@@ -940,7 +940,7 @@ bool instance_destroy(int32 instance_id)
 
 	map_session_data *sd;
 	struct party_data *pd;
-	std::shared_ptr<MapGuild> gd;
+	std::shared_ptr<Guild> gd;
 	struct clan *cd;
 	e_instance_mode mode = idata->mode;
 	e_instance_notify type = IN_NOTIFY;
@@ -1067,7 +1067,7 @@ e_instance_enter instance_enter(map_session_data *sd, int32 instance_id, const c
 
 	std::shared_ptr<s_instance_data> idata = nullptr;
 	struct party_data *pd;
-	std::shared_ptr<MapGuild> gd;
+	std::shared_ptr<Guild> gd;
 	struct clan *cd;
 	e_instance_mode mode;
 
@@ -1256,7 +1256,7 @@ void do_reload_instance(void)
 
 		if (sd && mapdata->instance_id > 0) {
 			struct party_data *pd;
-			std::shared_ptr<MapGuild> gd;
+			std::shared_ptr<Guild> gd;
 			struct clan *cd;
 			int32 instance_id;
 			std::shared_ptr<s_instance_data> idata = util::umap_find(instances, map[sd->m].instance_id);

@@ -1682,7 +1682,12 @@ int32 intif_parse_GuildMemberAdded(int32 fd)
 {
 	if(battle_config.etc_log)
 		ShowInfo("intif: guild member added %d %d %d %d\n",RFIFOL(fd,2),RFIFOL(fd,6),RFIFOL(fd,10),RFIFOB(fd,14));
-	guild_member_added(RFIFOL(fd,2),RFIFOL(fd,6),RFIFOL(fd,10),RFIFOB(fd,14));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (!guild) {
+		return 0;
+	}
+
+	guild->memberAdded(RFIFOL(fd,6),RFIFOL(fd,10),RFIFOB(fd,14));
 	return 1;
 }
 
@@ -1693,7 +1698,12 @@ int32 intif_parse_GuildMemberAdded(int32 fd)
  */
 int32 intif_parse_GuildMemberWithdraw(int32 fd)
 {
-	guild_member_withdraw(RFIFOL(fd,2),RFIFOL(fd,6),RFIFOL(fd,10),RFIFOB(fd,14),RFIFOCP(fd,55),RFIFOCP(fd,15));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (!guild) {
+		return 0;
+	}
+
+	guild->memberWithdrawn(RFIFOL(fd,6),RFIFOL(fd,10),RFIFOB(fd,14),RFIFOCP(fd,55),RFIFOCP(fd,15));
 	return 1;
 }
 
@@ -1715,7 +1725,11 @@ int32 intif_parse_GuildMemberInfoShort(int32 fd)
  */
 int32 intif_parse_GuildBroken(int32 fd)
 {
-	guild_broken(RFIFOL(fd,2),RFIFOB(fd,6));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (!guild) {
+		return 0;
+	}
+	guild->broken(RFIFOB(fd,6));
 	return 1;
 }
 
@@ -1771,7 +1785,7 @@ int32 intif_parse_GuildMemberInfoChanged(int32 fd)
 		return 0;
 
 	switch( type ) {
-	case GMI_POSITION:   g->guild.member[idx].position   = RFIFOW(fd,18); guild_memberposition_changed(g->guild,idx,RFIFOW(fd,18)); break;
+	case GMI_POSITION:   g->guild.member[idx].position   = RFIFOW(fd,18); g->memberPositionChanged(idx,RFIFOW(fd,18)); break;
 	case GMI_EXP:        g->guild.member[idx].exp        = RFIFOQ(fd,18); break;
 	case GMI_HAIR:       g->guild.member[idx].hair       = RFIFOW(fd,18); break;
 	case GMI_HAIR_COLOR: g->guild.member[idx].hair_color = RFIFOW(fd,18); break;
@@ -1791,7 +1805,11 @@ int32 intif_parse_GuildPosition(int32 fd)
 {
 	if( RFIFOW(fd,2)!=sizeof(struct guild_position)+12 )
 		ShowError("intif: guild info : data size error %d %d %" PRIuPTR "\n",RFIFOL(fd,4),RFIFOW(fd,2),sizeof(struct guild_position)+12);
-	guild_position_changed(RFIFOL(fd,4),RFIFOL(fd,8),(struct guild_position *)RFIFOP(fd,12));
+	auto guild = guild_search(RFIFOL(fd,4));
+	if (guild == nullptr) {
+		return 0;
+	}
+	guild->positionChanged(RFIFOL(fd,8), (struct guild_position *)RFIFOP(fd,12));
 	return 1;
 }
 
@@ -1802,7 +1820,11 @@ int32 intif_parse_GuildPosition(int32 fd)
  */
 int32 intif_parse_GuildSkillUp(int32 fd)
 {
-	guild_skillupack(RFIFOL(fd,2),RFIFOL(fd,6),RFIFOL(fd,10));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (guild == nullptr) {
+		return 0;
+	}
+	guild->skillUpped(RFIFOL(fd,6),RFIFOL(fd,10));
 	return 1;
 }
 
@@ -1824,7 +1846,11 @@ int32 intif_parse_GuildAlliance(int32 fd)
  */
 int32 intif_parse_GuildNotice(int32 fd)
 {
-	guild_notice_changed(RFIFOL(fd,2),RFIFOCP(fd,6),RFIFOCP(fd,66));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (guild == nullptr) {
+		return 0;
+	}
+	guild->noticeChanged(RFIFOCP(fd,6), RFIFOCP(fd,66));
 	return 1;
 }
 
@@ -1835,13 +1861,21 @@ int32 intif_parse_GuildNotice(int32 fd)
  */
 int32 intif_parse_GuildEmblem(int32 fd)
 {
-	guild_emblem_changed(RFIFOW(fd,2)-12,RFIFOL(fd,4),RFIFOL(fd,8), RFIFOCP(fd,12));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (guild == nullptr) {
+		return 0;
+	}
+	guild->emblemChanged(RFIFOW(fd,2)-12, RFIFOL(fd,8), RFIFOCP(fd,12));
 	return 1;
 }
 
 int32 intif_parse_GuildEmblemVersionChanged(int32 fd)
 {
-	guild_emblem_changed(0, RFIFOL(fd, 2), RFIFOL(fd, 6), nullptr); // Doesn't need emblem length and data
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (guild == nullptr) {
+		return 0;
+	}
+	guild->emblemChanged(0, RFIFOL(fd,6), RFIFOCP(fd,12)); // Doesn't need emblem length and data
 	return 1;
 }
 
@@ -1852,7 +1886,11 @@ int32 intif_parse_GuildEmblemVersionChanged(int32 fd)
  */
 int32 intif_parse_GuildMessage(int32 fd)
 {
-	guild_recv_message(RFIFOL(fd,4),RFIFOL(fd,8),RFIFOCP(fd,12),RFIFOW(fd,2)-12);
+	auto guild = guild_search(RFIFOL(fd,4));
+	if (guild == nullptr) {
+		return 0;
+	}
+	guild->messageReceived(RFIFOL(fd,8), std::string_view(RFIFOCP(fd,12), RFIFOW(fd,2)-12));
 	return 1;
 }
 
@@ -1873,7 +1911,11 @@ int32 intif_parse_GuildCastleDataLoad(int32 fd)
  */
 int32 intif_parse_GuildMasterChanged(int32 fd)
 {
-	return guild_gm_changed(RFIFOL(fd,2),RFIFOL(fd,6),RFIFOL(fd,10),RFIFOL(fd,14));
+	auto guild = guild_search(RFIFOL(fd,2));
+	if (guild == nullptr) {
+		return 0;
+	}
+	return guild->masterChanged(RFIFOL(fd,6),RFIFOL(fd,10),RFIFOL(fd,14));
 }
 
 /**

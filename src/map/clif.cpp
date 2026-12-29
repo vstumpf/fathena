@@ -8679,18 +8679,18 @@ void clif_guild_belonginfo( const map_session_data& sd ){
 /// status:
 ///     0 = offline
 ///     1 = online
-void clif_guild_memberlogin_notice(const struct mmo_guild &g,int32 idx,int32 flag)
+void clif_guild_memberlogin_notice(const Guild &guild, int32 idx,int32 flag)
 {
 	map_session_data* sd;
 	
 	PACKET_ZC_UPDATE_CHARSTAT p = {};
 
 	p.packetType = HEADER_ZC_UPDATE_CHARSTAT;
-	p.aid = g.member[idx].account_id;
-	p.cid = g.member[idx].char_id;
+	p.aid = guild.guild.member[idx].account_id;
+	p.cid = guild.guild.member[idx].char_id;
 	p.status = flag;
 
-	if( ( sd = g.member[idx].sd ) != nullptr )
+	if( ( sd = guild.guild.member[idx].sd ) != nullptr )
 	{
 #if defined(PACKETVER)
 		p.gender = sd->status.sex;
@@ -8699,7 +8699,7 @@ void clif_guild_memberlogin_notice(const struct mmo_guild &g,int32 idx,int32 fla
 #endif
 		clif_send(&p,sizeof(p),sd,GUILD_WOS);
 	}
-	else if( ( sd = guild_getavailablesd(g) ) != nullptr )
+	else if( ( sd = guild.findOnlinePlayer() ) != nullptr )
 	{
 #if defined(PACKETVER)
 		p.gender = 0;
@@ -8969,12 +8969,12 @@ static void clif_guild_positioninfolist(map_session_data& sd){
 ///     &0x10 = allow expel
 /// ranking:
 ///     TODO
-void clif_guild_positionchanged(const struct mmo_guild &g,int32 idx)
+void clif_guild_positionchanged(const Guild &guild, int32 idx)
 {
 	// FIXME: This packet is intended to update the clients after a
 	// commit of position info changes, not sending one packet per
 	// position.
-	map_session_data* sd = guild_getavailablesd(g);
+	map_session_data* sd = guild.findOnlinePlayer();
 
 	if( sd == nullptr ){
 		return;
@@ -8988,10 +8988,10 @@ void clif_guild_positionchanged(const struct mmo_guild &g,int32 idx)
 	PACKET_ZC_ACK_CHANGE_GUILD_POSITIONINFO_sub& info = p->posInfo[0];
 
 	info.positionID = idx;
-	info.mode = g.position[idx].mode;
+	info.mode = guild.guild.position[idx].mode;
 	info.ranking = idx;
-	info.payRate = g.position[idx].exp_mode;
-	safestrncpy(info.posName, g.position[idx].name, sizeof(info.posName));
+	info.payRate = guild.guild.position[idx].exp_mode;
+	safestrncpy(info.posName, guild.guild.position[idx].name, sizeof(info.posName));
 	p->packetLength += static_cast<decltype(p->packetLength)>(sizeof(info));
 
 	clif_send(p,p->packetLength,sd,GUILD);
@@ -9000,12 +9000,12 @@ void clif_guild_positionchanged(const struct mmo_guild &g,int32 idx)
 
 /// Notifies clients in a guild about updated member position assignments.
 /// 0156 <packet len>.W { <account id>.L <char id>.L <position id>.L }* (ZC_ACK_REQ_CHANGE_MEMBERS)
-void clif_guild_memberpositionchanged(const struct mmo_guild &g, int32 idx)
+void clif_guild_memberpositionchanged(const Guild &guild, int32 idx)
 {
 	// FIXME: This packet is intended to update the clients after a
 	// commit of member position assignment changes, not sending one
 	// packet per position.
-	map_session_data *sd = guild_getavailablesd(g);
+	map_session_data *sd = guild.findOnlinePlayer();
 
 	if(sd == nullptr){
 		return;
@@ -9018,9 +9018,9 @@ void clif_guild_memberpositionchanged(const struct mmo_guild &g, int32 idx)
 
 	PACKET_ZC_ACK_REQ_CHANGE_MEMBERS_sub& member = p->members[0];
 
-	member.accId = g.member[idx].account_id;
-	member.charId = g.member[idx].char_id;
-	member.positionID = g.member[idx].position;
+	member.accId = guild.guild.member[idx].account_id;
+	member.charId = guild.guild.member[idx].char_id;
+	member.positionID = guild.guild.member[idx].position;
 	p->packetLength += static_cast<decltype(p->packetLength)>(sizeof(member));
 
 	clif_send(p,p->packetLength,sd,GUILD);
@@ -9253,12 +9253,12 @@ static void clif_guild_expulsionlist( const map_session_data& sd ){
 
 /// Guild chat message 
 /// 017f <packet len>.W <message>.?B (ZC_GUILD_CHAT)
-void clif_guild_message( const struct mmo_guild& g, const char* mes, size_t len ){
+void clif_guild_message( const Guild& guild, const char* mes, size_t len ){
 	PACKET_ZC_GUILD_CHAT *p = reinterpret_cast<PACKET_ZC_GUILD_CHAT*>( packet_buffer );
 	// -1 for null terminator
 	static const size_t max_len = CHAT_SIZE_MAX - sizeof( *p ) - 1;
 
-	map_session_data* sd = guild_getavailablesd(g);
+	map_session_data* sd = guild.findOnlinePlayer();
 
 	// Ignore this message, if no guildmember is available
 	if (sd == nullptr)
@@ -9267,7 +9267,7 @@ void clif_guild_message( const struct mmo_guild& g, const char* mes, size_t len 
 	if( len == 0 ){
 		return;
 	} else if( len > max_len ){
-		ShowWarning("clif_guild_message: Truncated message '%s' (len=%" PRIuPTR ", max=%" PRIuPTR ", guild_id=%u).\n", mes, len, max_len, g.guild_id);
+		ShowWarning("clif_guild_message: Truncated message '%s' (len=%" PRIuPTR ", max=%" PRIuPTR ", guild_id=%u).\n", mes, len, max_len, guild.guild.guild_id);
 		len = max_len;
 	}
 	p->packetType = HEADER_ZC_GUILD_CHAT;

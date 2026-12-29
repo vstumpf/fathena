@@ -33,7 +33,7 @@ enum e_instance_mode : uint8;
 enum e_log_pick_type : uint32;
 enum sc_type : int16;
 
-class MapGuild;
+class Guild;
 
 #define MAX_PC_BONUS 50 /// Max bonus, usually used by item bonus
 #define MAX_PC_FEELHATE 3 /// Max feel hate info
@@ -724,7 +724,7 @@ public:
 	int32 party_invite, party_invite_account; // for handling party invitation (holds party id and account id)
 	int32 adopt_invite; // Adoption
 
-	std::shared_ptr<MapGuild> guild; // [Ind] speed everything up
+	std::shared_ptr<Guild> guild; // [Ind] speed everything up
 	int32 guild_invite,guild_invite_account;
 	int32 guild_emblem_id,guild_alliance,guild_alliance_account;
 	int16 guild_x,guild_y; // For guildmate position display. [Skotlex]

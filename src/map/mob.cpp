@@ -836,7 +836,7 @@ int32 mob_spawn_guardian(const char* mapname, int16 x, int16 y, const char* mobn
 {
 	mob_data *md=nullptr;
 	struct spawn_data data;
-	std::shared_ptr<MapGuild> g = nullptr;
+	std::shared_ptr<Guild> g = nullptr;
 	int16 m;
 	memset(&data, 0, sizeof(struct spawn_data)); //fixme
 	data.num = 1;
