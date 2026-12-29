@@ -5,7 +5,8 @@
 
 #include "npc.hpp"
 
-#include <pcre.h>
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
 
 #include <common/malloc.hpp>
 #include <common/showmsg.hpp>
@@ -65,9 +66,8 @@
 /* Structure containing all info associated with a single pattern block */
 struct pcrematch_entry {
 	struct pcrematch_entry* next;
-	char* pattern;
-	pcre* pcre_;
-	pcre_extra* pcre_extra_;
+	pcre2_code* code;
+	pcre2_match_data* match;
 	char* label;
 };
 
@@ -101,9 +101,8 @@ struct npc_parse {
  */
 void finalize_pcrematch_entry(struct pcrematch_entry* e)
 {
-	pcre_free(e->pcre_);
-	pcre_free(e->pcre_extra_);
-	aFree(e->pattern);
+	pcre2_match_data_free(e->match);
+	pcre2_code_free(e->code);
 	aFree(e->label);
 }
 
@@ -302,15 +301,26 @@ static struct pcrematch_entry* create_pcrematch_entry(struct pcrematch_set* set)
  */
 void npc_chat_def_pattern(npc_data* nd, int64 setid, const char* pattern, const char* label)
 {
-	const char *err;
-	int32 erroff;
-	
-	struct pcrematch_set * s = lookup_pcreset(nd, setid);
-	struct pcrematch_entry *e = create_pcrematch_entry(s);
-	e->pattern = aStrdup(pattern);
+	int error;
+	PCRE2_SIZE offset;
+	auto* code = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(pattern), PCRE2_ZERO_TERMINATED, PCRE2_CASELESS, &error, &offset, nullptr);
+	if (!code) {
+		ShowWarning("defpattern: PCRE2 error %d at offset %zu in '%s'\n", error, offset, pattern);
+		return;
+	}
+
+	// Store the full match and up to nine captures for $@p0$ through $@p9$.
+	auto* match = pcre2_match_data_create(10, nullptr);
+	if (!match) {
+		pcre2_code_free(code);
+		ShowError("defpattern: unable to allocate match data\n");
+		return;
+	}
+
+	auto* e = create_pcrematch_entry(lookup_pcreset(nd, setid));
 	e->label = aStrdup(label);
-	e->pcre_ = pcre_compile(pattern, PCRE_CASELESS, &err, &erroff, nullptr);
-	e->pcre_extra_ = pcre_study(e->pcre_, 0, &err);
+	e->code = code;
+	e->match = match;
 }
 
 /**
@@ -343,7 +353,8 @@ int32 npc_chat_sub(block_list* bl, va_list ap)
 	npc_data* nd = (npc_data *) bl;
 	struct npc_parse* npcParse = (struct npc_parse *) nd->chatdb;
 	char* msg;
-	int32 len, i;
+	size_t len;
+	int32 i;
 	map_session_data* sd;
 	struct npc_label_list* lst;
 	struct pcrematch_set* pcreset;
@@ -354,7 +365,7 @@ int32 npc_chat_sub(block_list* bl, va_list ap)
 		return 0;
 	
 	msg = va_arg(ap,char*);
-	len = va_arg(ap,int32);
+	len = va_arg(ap,size_t);
 	sd = va_arg(ap,map_session_data *);
 	
 	// iterate across all active sets
@@ -363,21 +374,22 @@ int32 npc_chat_sub(block_list* bl, va_list ap)
 		// interate across all patterns in that set
 		for (e = pcreset->head; e != nullptr; e = e->next)
 		{
-			int32 offsets[2*10 + 10]; // 1/3 reserved for temp space requred by pcre_exec
-			
-			// perform pattern match
-			int32 r = pcre_exec(e->pcre_, e->pcre_extra_, msg, len, 0, 0, offsets, ARRAYLENGTH(offsets));
-			if (r > 0)
+			int r = pcre2_match(e->code, reinterpret_cast<PCRE2_SPTR>(msg), len, 0, 0, e->match, nullptr);
+			if (r >= 0)
 			{
-				// save out the matched strings
+				if (r == 0)
+					r = pcre2_get_ovector_count(e->match);
 				for (i = 0; i < r; i++)
 				{
-					char var[255], val[255];
+					char var[16];
 					snprintf(var, sizeof(var), "$@p%i$", i);
-					pcre_copy_substring(msg, offsets, r, i, val, sizeof(val));
-					set_var_str( sd, var, val );
+					PCRE2_UCHAR val[CHAT_SIZE_MAX + NAME_LENGTH * 2];
+					PCRE2_SIZE size = sizeof(val);
+					if (pcre2_substring_copy_bynumber(e->match, i, val, &size) < 0)
+						val[0] = 0;
+					set_var_str(sd, var, reinterpret_cast<char*>(val));
 				}
-				
+
 				// find the target label.. this sucks..
 				lst = nd->u.scr.label_list;
 				ARR_FIND(0, nd->u.scr.label_list_num, i, strncmp(lst[i].name, e->label, sizeof(lst[i].name)) == 0);

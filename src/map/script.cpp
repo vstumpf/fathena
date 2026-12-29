@@ -15,7 +15,8 @@
 #include <cstdlib> // atoi, strtol, strtoll, exit
 
 #ifdef PCRE_SUPPORT
-#include <pcre.h> // preg_match
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
 #endif
 
 #include <common/cbasetypes.hpp>
@@ -27890,34 +27891,32 @@ BUILDIN_FUNC(deletepset);
  */
 BUILDIN_FUNC(preg_match) {
 #ifdef PCRE_SUPPORT
-	pcre *re;
-	pcre_extra *pcreExtra;
-	const char *error;
-	int32 erroffset, r, offset = 0;
-	int32 subStrVec[30];
-
 	const char* pattern = script_getstr(st,2);
 	const char* subject = script_getstr(st,3);
-	if (script_hasdata(st,4))
-		offset = script_getnum(st,4);
-
-	re = pcre_compile(pattern, 0, &error, &erroffset, nullptr);
-	pcreExtra = pcre_study(re, 0, &error);
-
-	r = pcre_exec(re, pcreExtra, subject, (int32)strlen(subject), offset, 0, subStrVec, 30);
-
-	pcre_free(re);
-	if (pcreExtra != nullptr)
-		pcre_free(pcreExtra);
-
-	if (r < 0)
+	int32 offset = script_hasdata(st,4) ? script_getnum(st,4) : 0;
+	int error;
+	PCRE2_SIZE error_offset;
+	auto* code = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(pattern), PCRE2_ZERO_TERMINATED, 0, &error, &error_offset, nullptr);
+	if (!code) {
+		ShowWarning("preg_match: PCRE2 error %d at offset %zu in '%s'\n", error, error_offset, pattern);
 		script_pushint(st,0);
-	else
-		script_pushint(st,(r > 0) ? r : 30 / 3);
+		return SCRIPT_CMD_SUCCESS;
+	}
+
+	// Preserve the script API's limit of ten results including the full match.
+	constexpr int max_matches = 10;
+	auto* match = pcre2_match_data_create(max_matches, nullptr);
+	int result = -1;
+	if (match && offset >= 0)
+		result = pcre2_match(code, reinterpret_cast<PCRE2_SPTR>(subject), strlen(subject), offset, 0, match, nullptr);
+	pcre2_match_data_free(match);
+	pcre2_code_free(code);
+
+	script_pushint(st, result < 0 ? 0 : (result == 0 ? max_matches : result));
 
 	return SCRIPT_CMD_SUCCESS;
 #else
-	ShowDebug("script:preg_match: cannot run without PCRE library enabled.\n");
+	ShowDebug("script:preg_match: cannot run without PCRE2 library enabled.\n");
 	script_pushint(st,0);
 	return SCRIPT_CMD_SUCCESS;
 #endif

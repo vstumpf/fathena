@@ -37,7 +37,7 @@ jobs:
       - name: Update & Install compilers
         run: |
           sudo apt update
-          sudo apt install zlib1g-dev libpcre3-dev gcc-${{matrix.gcc}} g++-${{matrix.gcc}}
+          sudo apt install zlib1g-dev gcc-${{matrix.gcc}} g++-${{matrix.gcc}}
 
       - name: Restore from cache and setup vcpkg executable and data files.
         uses: lukka/run-vcpkg@v11
