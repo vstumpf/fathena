@@ -1,5 +1,11 @@
 {
   "dependencies": [
     "gtest"
-  ]
+  ],
+  "features": {
+    "pcre": {
+      "description": "NPC chat patterns and preg_match",
+      "dependencies": ["pcre2"]
+    }
+  }
 }

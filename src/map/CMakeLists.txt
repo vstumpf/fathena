@@ -2621,18 +2621,7 @@ if(WIN32)
 	set_target_properties(map PROPERTIES FOLDER "Servers")
 endif()
 
-target_link_libraries(map PUBLIC
-	common
-	${PCRE_LIBRARIES}
-)
-
-target_include_directories(map PUBLIC
-	${PCRE_INCLUDE_DIRS}
-)
-
-if(WITH_PCRE)
-	target_compile_definitions(map PUBLIC "PCRE_SUPPORT")
-endif()
+target_link_libraries(map PUBLIC common)
 
 add_executable(map-server "MapServerMain.cpp")
 target_link_libraries(map-server PRIVATE map)
@@ -2649,16 +2638,12 @@ endif()
 
 target_compile_definitions(map-server-generator PUBLIC "MAP_GENERATOR")
 
-target_link_libraries(map-server-generator PUBLIC
-	common
-	json
-	${PCRE_LIBRARIES}
-)
-
-target_include_directories(map-server-generator PUBLIC
-	${PCRE_INCLUDE_DIRS}
-)
+target_link_libraries(map-server-generator PUBLIC common json)
 
 if(WITH_PCRE)
-	target_compile_definitions(map-server-generator PUBLIC "PCRE_SUPPORT")
+	find_package(PCRE2 CONFIG REQUIRED)
+	foreach(target map map-server-generator)
+		target_compile_definitions(${target} PUBLIC PCRE_SUPPORT)
+		target_link_libraries(${target} PRIVATE PCRE2::8BIT)
+	endforeach()
 endif()
