@@ -49,13 +49,6 @@ jobs:
         run: |
           echo "PRERE=OFF" >> $GITHUB_ENV
 
-      - name: Update & Install packages
-        # Ubuntu runners already have most of the packages rAthena requires to build.
-        # https://github.com/actions/virtual-environments/blob/main/images/linux/Ubuntu2004-Readme.md
-        run: |
-          sudo apt update
-          sudo apt install zlib1g-dev libpcre3-dev
-
       - name: Start MySQL
         run: sudo systemctl start mysql.service
 
