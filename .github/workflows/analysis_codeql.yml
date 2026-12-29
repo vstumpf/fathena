@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-          os: [ubuntu-latest]
+          os: [ubuntu-26.04]
           # We run build checks for both Renewal and PRE-Renewal
           mode: ['PRE','RE']
 
