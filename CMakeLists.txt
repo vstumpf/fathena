@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.13)
 
+option(WITH_PCRE "Enable PCRE2 for NPC chat patterns and preg_match" ON)
+if(WITH_PCRE)
+    list(APPEND VCPKG_MANIFEST_FEATURES "pcre")
+endif()
+
 project(rAthena)
 
 # Configure CMake Modules

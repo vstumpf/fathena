@@ -9736,10 +9736,11 @@ Example:
 
 Searches a string for a match to the regular expression provided. The
 offset parameter indicates the index of the string to start searching.
-Returns offsets to captured substrings, or 0 if no match is found.
+Returns 1 plus the highest participating capture number (up to 10), or 0
+if the pattern is invalid or no match is found.
 
-This command is only available if the server is compiled with the regular
-expressions library enabled.
+Enable PCRE2 support with -DWITH_PCRE=ON in CMake (the default).
+When disabled, preg_match returns 0.
 
 ---------------------------------------
 
