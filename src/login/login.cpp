@@ -661,7 +661,7 @@ int32 login_lan_config_read(const char *lancfgName) {
  * @param normal: Config read normally when server started
  * @return True:success, Fals:failure (file not found|readable)
  */
-bool login_config_read(const char* cfgName, bool normal) {
+bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts) {
 	char line[1024], w1[32], w2[1024];
 	FILE* fp = fopen(cfgName, "r");
 	if (fp == nullptr) {
@@ -797,11 +797,11 @@ bool login_config_read(const char* cfgName, bool normal) {
 		}
 #endif
 		else if(!strcmpi(w1, "import"))
-			login_config_read(w2, normal);
+			login_config_read(w2, normal, accounts);
 		else {// try the account engines
 			if (!normal)
 				continue;
-			if (getAccountDb() && getAccountDb()->setProperty(w1, w2))
+			if (accounts && accounts->setProperty(w1, w2))
 				continue;
 			// try others
 			ipban_config_read(w1, w2);
@@ -921,11 +921,11 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 	cli_get_options(argc,argv);
 
 	// initialize engine
-	// TODO: Use a factory to determine which AccountDb implementation to use
-	accountDb_ = std::make_unique<AccountDbSql>();
+	AccountDbConfig accounts;
 	ipbanDb_ = std::make_unique<IpBanDbSql>();
 
-	login_config_read(LOGIN_CONF_NAME, true);
+	login_config_read(LOGIN_CONF_NAME, true, &accounts);
+	accountDb_ = std::make_unique<AccountDbSql>(std::make_unique<SqlHandle>(), accounts);
 	msg_config_read(LOGIN_MSG_CONF_NAME);
 	login_lan_config_read(LAN_CONF_NAME);
 	//end config
@@ -958,7 +958,7 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 		ShowFatalError("do_init: account engine not found.\n");
 		return false;
 	} else {
-		if (!accountDb_->init(std::make_unique<SqlHandle>())) {
+		if (!accountDb_->init()) {
 			ShowFatalError("do_init: Failed to initialize account engine.\n");
 			return false;
 		}

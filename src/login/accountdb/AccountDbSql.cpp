@@ -17,89 +17,37 @@
 #include "AccountDb.hpp"
 #include "MmoAccount.hpp"
 
-constexpr std::string_view LOGIN_SERVER_PROPERTY_PREFIX = "login_server_";
-constexpr std::string_view LOGIN_PROPERTY_PREFIX = "login_";
+AccountDbSql::AccountDbSql(std::unique_ptr<ISqlHandle> sql, AccountDbConfig config)
+ : accounts_(std::move(sql)), config_(std::move(config)) {}
 
 AccountDbSql::~AccountDbSql() {
-	if (accounts_ == nullptr) {
+	if (!initialized_) {
 		return;
 	}
-	if (SQL_ERROR == accounts_->query("UPDATE `%s` SET `web_auth_token` = NULL", account_table_.c_str())) {
+	if (SQL_ERROR == accounts_->query("UPDATE `%s` SET `web_auth_token` = NULL", config_.account_table.c_str())) {
 		SqlHandleShowDebug(accounts_);
 	}
 
 	accounts_.reset();
 }
 
-bool AccountDbSql::init(std::unique_ptr<ISqlHandle> sqlHandle) {
+bool AccountDbSql::init() {
+	if (!accounts_ || initialized_) return initialized_;
 
-	accounts_ = std::move(sqlHandle);
-
-	if (SQL_ERROR == accounts_->connect(db_username_.c_str(), db_password_.c_str(), db_hostname_.c_str(), db_port_, db_database_.c_str())) {
-		ShowError("Couldn't connect with uname: %s, host: %s, port: %hu, db: %s\n", db_username_.c_str(), db_hostname_.c_str(), db_port_, db_database_.c_str());
+	if (SQL_ERROR == accounts_->connect(config_.db_username.c_str(), config_.db_password.c_str(), config_.db_hostname.c_str(), config_.db_port, config_.db_database.c_str())) {
+		ShowError("Account database connection failed.\n");
 		SqlHandleShowDebug(accounts_);
 		accounts_.reset();
 		return false;
 	}
 
-	if (codepage_.empty() == false && SQL_ERROR == accounts_->setEncoding(codepage_.c_str())) {
-		ShowWarning("Couldn't set encoding to %s\n", codepage_.c_str());
+	if (config_.codepage.empty() == false && SQL_ERROR == accounts_->setEncoding(config_.codepage.c_str())) {
+		ShowWarning("Couldn't set encoding to %s\n", config_.codepage.c_str());
 		SqlHandleShowDebug(accounts_);
 	}
 
-	removeAllWebTokens();
-	return true;
-}
-
-bool AccountDbSql::setProperty(std::string_view key, std::string_view value) {
-	ShowInfo("Setting property %s to %s\n", key.data(), value.data());
-	if (key.rfind(LOGIN_SERVER_PROPERTY_PREFIX, 0) == 0) {
-		key.remove_prefix(LOGIN_SERVER_PROPERTY_PREFIX.length());
-		if (key == "ip") {
-			db_hostname_ = value;
-		}
-		else if (key == "port") {
-			std::from_chars(value.data(), value.data() + value.size(), db_port_);
-		}
-		else if (key == "id") {
-			db_username_ = value;
-		}
-		else if (key == "pw") {
-			db_password_ = value;
-		}
-		else if (key == "db") {
-			db_database_ = value;
-		}
-		else if (key == "account_db") {
-			account_table_ = value;
-		}
-		else if (key == "global_acc_reg_str_table") {
-			global_acc_reg_str_table_ = value;
-		}
-		else if (key == "global_acc_reg_num_table") {
-			global_acc_reg_num_table_ = value;
-		}
-		else {
-			return false;
-		}
-		return true;
-	}
-
-	if (key.rfind(LOGIN_PROPERTY_PREFIX, 0) == 0) {
-		key.remove_prefix(LOGIN_PROPERTY_PREFIX.length());
-		if (key == "codepage") {
-			codepage_ = value;
-		}
-		else if (key == "case_sensitive") {
-			case_sensitive_ = config_switch(value.data());
-		}
-		else {
-			return false;
-		}
-		return true;
-	}
-
-	return false;
+	initialized_ = removeAllWebTokens();
+	return initialized_;
 }
 
 bool AccountDbSql::create(MmoAccount& acc) {
@@ -110,7 +58,7 @@ bool AccountDbSql::create(MmoAccount& acc) {
 	else {
 		// TODO: We should let the INSERT create a new account_id instead of doing it manually.
 		// possible race condition
-		if (SQL_SUCCESS != accounts_->query("SELECT MAX(`account_id`)+1 FROM `%s`", account_table_.c_str())) {
+		if (SQL_SUCCESS != accounts_->query("SELECT MAX(`account_id`)+1 FROM `%s`", config_.account_table.c_str())) {
 			SqlHandleShowDebug(accounts_);
 			return false;
 		}
@@ -141,13 +89,13 @@ bool AccountDbSql::remove(const uint32 account_id) {
 
 	if (SQL_SUCCESS != accounts_->queryStr("START TRANSACTION") ||
 		SQL_SUCCESS !=
-			accounts_->query("DELETE FROM `%s` WHERE `account_id` = %d", account_table_.c_str(), account_id) ||
+			accounts_->query("DELETE FROM `%s` WHERE `account_id` = %d", config_.account_table.c_str(), account_id) ||
 		SQL_SUCCESS !=
 			accounts_->query(
-				"DELETE FROM `%s` WHERE `account_id` = %d", global_acc_reg_num_table_.c_str(), account_id) ||
+				"DELETE FROM `%s` WHERE `account_id` = %d", config_.global_acc_reg_num_table.c_str(), account_id) ||
 		SQL_SUCCESS !=
 			accounts_->query(
-				"DELETE FROM `%s` WHERE `account_id` = %d", global_acc_reg_str_table_.c_str(), account_id)) {
+				"DELETE FROM `%s` WHERE `account_id` = %d", config_.global_acc_reg_str_table.c_str(), account_id)) {
 		SqlHandleShowDebug(accounts_);
 	}
 	else {
@@ -162,7 +110,7 @@ bool AccountDbSql::remove(const uint32 account_id) {
 bool AccountDbSql::enableWebToken(const uint32 account_id) {
 	if (SQL_ERROR == accounts_->query("UPDATE `%s` SET `web_auth_token_enabled` = "
 							   "'1' WHERE `account_id` = %d",
-							   account_table_.c_str(),
+							   config_.account_table.c_str(),
 							   account_id)) {
 		SqlHandleShowDebug(accounts_);
 		return false;
@@ -173,7 +121,7 @@ bool AccountDbSql::enableWebToken(const uint32 account_id) {
 bool AccountDbSql::disableWebToken(const uint32 account_id) {
 	if (SQL_ERROR == accounts_->query("UPDATE `%s` SET `web_auth_token_enabled` = "
 							   "'0' WHERE `account_id` = %d",
-							   account_table_.c_str(),
+							   config_.account_table.c_str(),
 							   account_id)) {
 		SqlHandleShowDebug(accounts_);
 		return false;
@@ -184,7 +132,7 @@ bool AccountDbSql::disableWebToken(const uint32 account_id) {
 bool AccountDbSql::removeAllWebTokens() {
 	if (SQL_ERROR == accounts_->query("UPDATE `%s` SET `web_auth_token` = NULL, "
 							   "`web_auth_token_enabled` = '0'",
-							   account_table_.c_str())) {
+							   config_.account_table.c_str())) {
 		SqlHandleShowDebug(accounts_);
 		return false;
 	}
@@ -226,10 +174,10 @@ bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
 
 	// Retry it for a maximum number of retries
 	do {
-		if (SQL_SUCCESS == accounts_->query(query, account_table_.c_str(), WEB_AUTH_TOKEN_LENGTH - 1, acc.account_id)) {
+		if (SQL_SUCCESS == accounts_->query(query, config_.account_table.c_str(), WEB_AUTH_TOKEN_LENGTH - 1, acc.account_id)) {
 			char* data;
 			if (SQL_SUCCESS != accounts_->query("SELECT `web_auth_token` FROM `%s` WHERE `account_id` = %d",
-										 account_table_.c_str(),
+										 config_.account_table.c_str(),
 										 acc.account_id) ||
 				SQL_SUCCESS != accounts_->nextRow() || SQL_SUCCESS != accounts_->getData(0, &data, nullptr)) {
 				break;
@@ -237,7 +185,9 @@ bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
 			safestrncpy(acc.web_auth_token, data, sizeof(acc.web_auth_token));
 			return true;
 		}
-	} while (i < MAX_RETRIES && accounts_->getError() == 1062);
+		if (i == MAX_RETRIES || accounts_->getError() != 1062) break;
+		++i;
+	} while (true);
 
 	if (i == MAX_RETRIES) {
 		ShowError("Failed to generate a unique web_auth_token with %d retries...\n", i);
@@ -259,9 +209,9 @@ bool AccountDbSql::loadFromAccountId(MmoAccount& acc, const uint32 account_id) {
 
 bool AccountDbSql::loadFromUsername(MmoAccount& acc, const char* userid) {
 	if (SQL_SUCCESS != accounts_->query("SELECT `account_id` FROM `%s` WHERE `userid` = %s '%s'",
-								 account_table_.c_str(),
-								 case_sensitive_ ? "BINARY" : "",
-								 userid)) {
+								 config_.account_table.c_str(),
+								 config_.case_sensitive ? "BINARY" : "",
+								 accounts_->escapeString(userid).c_str())) {
 		SqlHandleShowDebug(accounts_);
 		return false;
 	}
@@ -281,7 +231,7 @@ bool AccountDbSql::loadFromUsername(MmoAccount& acc, const char* userid) {
 
 std::vector<AccountRegVesselStr> AccountDbSql::loadGlobalAccRegStr(uint32 account_id) {
 	if (SQL_SUCCESS != accounts_->query("SELECT `key`, `index`, `value` FROM `%s` WHERE `account_id` = %d",
-								 global_acc_reg_str_table_.c_str(),
+								 config_.global_acc_reg_str_table.c_str(),
 								 account_id)) {
 		SqlHandleShowDebug(accounts_);
 		return {};
@@ -296,7 +246,7 @@ std::vector<AccountRegVesselStr> AccountDbSql::loadGlobalAccRegStr(uint32 accoun
 		accounts_->getData(0, &data, nullptr);
 		reg.key = data;
 		accounts_->getData(1, &data, nullptr);
-		reg.index = atoi(data);
+		reg.index = std::strtoul(data, nullptr, 10);
 		accounts_->getData(2, &data, nullptr);
 		reg.value = data;
 		regs.push_back(reg);
@@ -307,7 +257,7 @@ std::vector<AccountRegVesselStr> AccountDbSql::loadGlobalAccRegStr(uint32 accoun
 
 std::vector<AccountRegVesselNum> AccountDbSql::loadGlobalAccRegNum(uint32 account_id) {
 	if (SQL_SUCCESS != accounts_->query("SELECT `key`, `index`, `value` FROM `%s` WHERE `account_id` = %d",
-								 global_acc_reg_num_table_.c_str(),
+								 config_.global_acc_reg_num_table.c_str(),
 								 account_id)) {
 		SqlHandleShowDebug(accounts_);
 		return {};
@@ -322,9 +272,9 @@ std::vector<AccountRegVesselNum> AccountDbSql::loadGlobalAccRegNum(uint32 accoun
 		accounts_->getData(0, &data, nullptr);
 		reg.key = data;
 		accounts_->getData(1, &data, nullptr);
-		reg.index = atoi(data);
+		reg.index = std::strtoul(data, nullptr, 10);
 		accounts_->getData(2, &data, nullptr);
-		reg.value = atoi(data);
+		reg.value = static_cast<uint64>(std::strtoll(data, nullptr, 10));
 		regs.push_back(reg);
 	}
 
@@ -337,19 +287,19 @@ void AccountDbSql::saveGlobalAccRegNum(uint32 account_id, std::string_view key, 
 
 	if (value) {
 		if (SQL_ERROR == accounts_->query("REPLACE INTO `%s` (`account_id`, `key`, `index`, "
-								   "`value`) VALUES (%" PRIu32 ", '%s', %" PRIu32 ", %" PRIu64 ")",
-								   global_acc_reg_num_table_.c_str(),
+								   "`value`) VALUES (%" PRIu32 ", '%s', %" PRIu32 ", %" PRId64 ")",
+								   config_.global_acc_reg_num_table.c_str(),
 								   account_id,
 								   esc_key.c_str(),
 								   index,
-								   value)) {
+								   static_cast<int64_t>(value))) {
 			SqlHandleShowDebug(accounts_);
 		}
 	}
 	else {
 		if (SQL_ERROR == accounts_->query("DELETE FROM `%s` WHERE `account_id` = %"  PRIu32 " "
 								   "AND `key` = '%s' AND `index` = %" PRIu32 " LIMIT 1",
-								   global_acc_reg_num_table_.c_str(),
+								   config_.global_acc_reg_num_table.c_str(),
 								   account_id,
 								   esc_key.c_str(),
 								   index)) {
@@ -364,7 +314,7 @@ void AccountDbSql::saveGlobalAccRegStr(uint32 account_id, std::string_view key, 
 	if (value.empty()) {
 		if (SQL_ERROR == accounts_->query("DELETE FROM `%s` WHERE `account_id` = %" PRIu32 " "
 								   "AND `key` = '%s' AND `index` = %" PRIu32 " LIMIT 1",
-								   global_acc_reg_str_table_.c_str(),
+								   config_.global_acc_reg_str_table.c_str(),
 								   account_id,
 								   esc_key.c_str(),
 								   index)) {
@@ -375,7 +325,7 @@ void AccountDbSql::saveGlobalAccRegStr(uint32 account_id, std::string_view key, 
 		std::string esc_value = accounts_->escapeString(value);
 		if (SQL_ERROR == accounts_->query("REPLACE INTO `%s` (`account_id`, `key`, `index`, "
 								   "`value`) VALUES (%" PRIu32 ", '%s', %" PRIu32 ", '%s')",
-								   global_acc_reg_str_table_.c_str(),
+								   config_.global_acc_reg_str_table.c_str(),
 								   account_id,
 								   esc_key.c_str(),
 								   index,
@@ -390,7 +340,7 @@ void AccountDbSql::deleteGlobalAccRegNum(uint32 account_id, std::string_view key
 
 	if (SQL_ERROR == accounts_->query("DELETE FROM `%s` WHERE `account_id` = %" PRIu32 " AND "
 							   "`key` = '%s' AND `index` = %" PRIu32 " LIMIT 1",
-							   global_acc_reg_num_table_.c_str(),
+							   config_.global_acc_reg_num_table.c_str(),
 							   account_id,
 							   esc_key.c_str(),
 							   index)) {
@@ -403,7 +353,7 @@ void AccountDbSql::deleteGlobalAccRegStr(uint32 account_id, std::string_view key
 
 	if (SQL_ERROR == accounts_->query("DELETE FROM `%s` WHERE `account_id` = %" PRIu32 " AND "
 							   "`key` = '%s' AND `index` = %" PRIu32 " LIMIT 1",
-							   global_acc_reg_str_table_.c_str(),
+							   config_.global_acc_reg_str_table.c_str(),
 							   account_id,
 							   esc_key.c_str(),
 							   index)) {
@@ -426,7 +376,7 @@ bool AccountDbSql::load(MmoAccount& acc, uint32 account_id) {
 							   ",`birthdate`,`character_slots`,`pincode`, `pincode_change` FROM "
 							   "`%s` WHERE `account_id` = %" PRIu32,
 #endif
-							   account_table_.c_str(),
+							   config_.account_table.c_str(),
 							   account_id)) {
 		SqlHandleShowDebug(accounts_);
 		return false;
@@ -498,7 +448,7 @@ bool AccountDbSql::save(const MmoAccount& acc, bool is_new) {
 							   "`birthdate`, `character_slots`, `pincode`, `pincode_change`) VALUES (?, ?, ?, ?, ?, ?, "
 							   "?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 #endif
-							   account_table_.c_str()) ||
+							   config_.account_table.c_str()) ||
 			SQL_SUCCESS != stmt->bindParam(0, SQLDT_INT32, (void*)&acc.account_id, sizeof(acc.account_id)) ||
 			SQL_SUCCESS != stmt->bindParam(1, SQLDT_STRING, (void*)acc.userid, strlen(acc.userid)) ||
 			SQL_SUCCESS != stmt->bindParam(2, SQLDT_STRING, (void*)acc.pass, strlen(acc.pass)) ||
@@ -543,7 +493,7 @@ bool AccountDbSql::save(const MmoAccount& acc, bool is_new) {
 					"`expiration_time`=?,`logincount`=?,`lastlogin`=?,`last_ip`=?,`birthdate`=?,`character_slots`=?,"
 					"`pincode`=?,`pincode_change`=? WHERE `account_id` = '%d'",
 #endif
-					account_table_.c_str(),
+					config_.account_table.c_str(),
 					acc.account_id) ||
 			SQL_SUCCESS != stmt->bindParam(0, SQLDT_STRING, (void*)acc.userid, strlen(acc.userid)) ||
 			SQL_SUCCESS != stmt->bindParam(1, SQLDT_STRING, (void*)acc.pass, strlen(acc.pass)) ||

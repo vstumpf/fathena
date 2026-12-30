@@ -7,7 +7,7 @@
 #include <config/core.hpp>
 
 #include <common/cbasetypes.hpp>
-#include <common/ISqlHandle.hpp>
+#include <string_view>
 
 #include "MmoAccount.hpp"
 
@@ -27,14 +27,7 @@ class AccountDb {
 public:
 	virtual ~AccountDb() = default;
 
-	virtual bool init(std::unique_ptr<ISqlHandle> sqlHandle) = 0;
-
-	// Sets a property in this database.
-	//
-	// @param key Property name
-	// @param value Property value
-	// @return true if successful
-	virtual bool setProperty(std::string_view key, std::string_view value) = 0;
+	virtual bool init() = 0;
 
 	// Creates a new account in this database.
 	// If acc->account_id is not -1, the provided value will be used.
