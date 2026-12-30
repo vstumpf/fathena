@@ -1,0 +1,2 @@
+add_library(achievementdb AchievementDbSql.cpp)
+target_link_libraries(achievementdb PUBLIC common)

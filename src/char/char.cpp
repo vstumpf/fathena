@@ -33,13 +33,15 @@
 #include "char_logif.hpp"
 #include "char_mapif.hpp"
 #include "inter.hpp"
+#include "int_achievement.hpp"
 #include "int_elemental.hpp"
-#include "int_quest.hpp"
 #include "int_guild.hpp"
 #include "int_homun.hpp"
 #include "int_mail.hpp"
 #include "int_mercenary.hpp"
 #include "int_party.hpp"
+#include "int_pet.hpp"
+#include "int_quest.hpp"
 #include "int_storage.hpp"
 
 using namespace rathena;
@@ -1638,16 +1640,8 @@ enum e_char_del_response char_delete(struct char_session_data* sd, uint32 char_i
 	if (party_id)
 		inter_party_leave(party_id, account_id, char_id, name);
 
-	/* delete char's pet */
-	//Delete the hatched pet if you have one...
-	if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id`='%d' AND `incubate` = '0'", schema_config.pet_db, char_id) )
-		Sql_ShowDebug(sql_handle);
-
-	//Delete all pets that are stored in eggs (inventory + cart)
-	if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` USING `%s` JOIN `%s` ON `pet_id` = `card1`|`card2`<<16 WHERE `%s`.char_id = '%d' AND card0 = 256", schema_config.pet_db, schema_config.pet_db, schema_config.inventory_db, schema_config.inventory_db, char_id) )
-		Sql_ShowDebug(sql_handle);
-	if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` USING `%s` JOIN `%s` ON `pet_id` = `card1`|`card2`<<16 WHERE `%s`.char_id = '%d' AND card0 = 256", schema_config.pet_db, schema_config.pet_db, schema_config.cart_db, schema_config.cart_db, char_id) )
-		Sql_ShowDebug(sql_handle);
+	// Remove pets before deleting eggs in inventory and cart.
+	inter_pet_remove_all(char_id);
 
 	/* remove homunculus */
 	if( hom_id )
@@ -1719,8 +1713,7 @@ enum e_char_del_response char_delete(struct char_session_data* sd, uint32 char_i
 	inter_quest_remove_all(char_id);
 
 	/* Achievement Data */
-	if (SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id` = '%d'", schema_config.achievement_table, char_id))
-		Sql_ShowDebug(sql_handle);
+	inter_achievement_remove_all(char_id);
 
 	if (charserv_config.log_char) {
 		if( SQL_ERROR == Sql_Query(sql_handle, "INSERT INTO `%s`(`time`, `account_id`,`char_num`,`char_msg`,`name`) VALUES (NOW(), '%d', '%d', 'Deleted char (CID %d)', '%s')",
