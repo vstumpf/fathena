@@ -216,7 +216,7 @@ bool AccountDbSql::loadFromUsername(MmoAccount& acc, const char* userid) {
 		return false;
 	}
 	if (accounts_->numRows() > 1) {
-		ShowError("account_db_sql_load_str: multiple accounts found when retrieving data for account '%s'!\n", userid);
+		ShowError("Multiple accounts matched a username lookup.\n");
 		accounts_->freeResult();
 		return false;
 	}

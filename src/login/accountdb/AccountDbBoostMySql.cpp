@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
 
 #include <boost/mysql/common_server_errc.hpp>
 #include <boost/mysql/results.hpp>
 #include <boost/mysql/with_params.hpp>
-#include <boost/numeric/conversion/cast.hpp>
 
 namespace mysql = boost::mysql;
 namespace {
@@ -14,7 +16,25 @@ using Native = BoostMySqlConnection::Native;
 
 template <class T>
 T number(mysql::field_view field) {
-	return field.is_uint64() ? boost::numeric_cast<T>(field.as_uint64()) : boost::numeric_cast<T>(field.as_int64());
+	using Limits = std::numeric_limits<T>;
+	if (field.is_uint64()) {
+		auto value = field.as_uint64();
+		if (value <= static_cast<std::uint64_t>((Limits::max)())) {
+			return static_cast<T>(value);
+		}
+	}
+	else {
+		auto value = field.as_int64();
+		if constexpr (std::is_unsigned_v<T>) {
+			if (value >= 0 && static_cast<std::uint64_t>(value) <= (Limits::max)()) {
+				return static_cast<T>(value);
+			}
+		}
+		else if (value >= (Limits::min)() && value <= (Limits::max)()) {
+			return static_cast<T>(value);
+		}
+	}
+	throw std::out_of_range("Account column outside destination range");
 }
 
 template <size_t N>
@@ -77,12 +97,14 @@ bool load(Native& db, const std::string& table, uint32 id, MmoAccount& account) 
 AccountDbBoostMySql::AccountDbBoostMySql(std::unique_ptr<BoostMySqlConnection> connection, AccountDbConfig config)
 	: connection_(std::move(connection)), config_(std::move(config)) {
 }
+
 bool AccountDbBoostMySql::init() {
 	if (!initialized_ && connection_) {
 		initialized_ = removeAllWebTokens();
 	}
 	return initialized_;
 }
+
 AccountDbBoostMySql::~AccountDbBoostMySql() {
 	if (initialized_) {
 		connection_->run([&](Native& db) {
@@ -112,9 +134,11 @@ bool AccountDbBoostMySql::create(MmoAccount& a) {
 	}
 	return a.account_id && a.account_id <= END_ACCOUNT_NUM && persist(a, true);
 }
+
 bool AccountDbBoostMySql::save(const MmoAccount& a) {
 	return persist(a, false);
 }
+
 bool AccountDbBoostMySql::persist(const MmoAccount& a, bool insert) {
 	return connection_->run([&](Native& db) {
 		// The session owns both prepared statements and releases them on close.
@@ -164,9 +188,11 @@ bool AccountDbBoostMySql::persist(const MmoAccount& a, bool insert) {
 		return true;
 	});
 }
+
 bool AccountDbBoostMySql::loadFromAccountId(MmoAccount& a, uint32 id) {
 	return connection_->run([&](Native& db) { return load(db, config_.account_table, id, a); });
 }
+
 bool AccountDbBoostMySql::loadFromUsername(MmoAccount& a, const char* name) {
 	return connection_->run([&](Native& db) {
 		mysql::results result;
@@ -178,6 +204,7 @@ bool AccountDbBoostMySql::loadFromUsername(MmoAccount& a, const char* name) {
 		return result.rows().size() == 1 && load(db, config_.account_table, number<uint32>(result.rows()[0][0]), a);
 	});
 }
+
 bool AccountDbBoostMySql::remove(uint32 id) {
 	return connection_->run([&](Native& db) {
 		mysql::results result;
@@ -227,6 +254,7 @@ std::vector<Vessel> loadRegistry(BoostMySqlConnection& connection, const std::st
 	}
 	return rows;
 }
+
 template <class T>
 void replaceRegistry(BoostMySqlConnection& connection,
 					 const std::string& table,
@@ -250,21 +278,25 @@ void replaceRegistry(BoostMySqlConnection& connection,
 std::vector<AccountRegVesselNum> AccountDbBoostMySql::loadGlobalAccRegNum(uint32 id) {
 	return loadRegistry<AccountRegVesselNum>(*connection_, config_.global_acc_reg_num_table, id);
 }
+
 std::vector<AccountRegVesselStr> AccountDbBoostMySql::loadGlobalAccRegStr(uint32 id) {
 	return loadRegistry<AccountRegVesselStr>(*connection_, config_.global_acc_reg_str_table, id);
 }
+
 void AccountDbBoostMySql::saveGlobalAccRegNum(uint32 id, std::string_view key, uint32 index, uint64 value) {
 	if (!value) {
 		return deleteGlobalAccRegNum(id, key, index);
 	}
 	replaceRegistry(*connection_, config_.global_acc_reg_num_table, id, key, index, static_cast<int64_t>(value));
 }
+
 void AccountDbBoostMySql::saveGlobalAccRegStr(uint32 id, std::string_view key, uint32 index, std::string_view value) {
 	if (value.empty()) {
 		return deleteGlobalAccRegStr(id, key, index);
 	}
 	replaceRegistry(*connection_, config_.global_acc_reg_str_table, id, key, index, value);
 }
+
 void AccountDbBoostMySql::deleteRegistry(const std::string& table, uint32 id, std::string_view key, uint32 index) {
 	connection_->run([&](Native& db) {
 		mysql::results result;
@@ -274,12 +306,15 @@ void AccountDbBoostMySql::deleteRegistry(const std::string& table, uint32 id, st
 		return true;
 	});
 }
+
 void AccountDbBoostMySql::deleteGlobalAccRegNum(uint32 id, std::string_view key, uint32 index) {
 	deleteRegistry(config_.global_acc_reg_num_table, id, key, index);
 }
+
 void AccountDbBoostMySql::deleteGlobalAccRegStr(uint32 id, std::string_view key, uint32 index) {
 	deleteRegistry(config_.global_acc_reg_str_table, id, key, index);
 }
+
 bool AccountDbBoostMySql::setTokenEnabled(uint32 id, bool enabled) {
 	return connection_->run([&](Native& db) {
 		mysql::results result;
@@ -291,12 +326,15 @@ bool AccountDbBoostMySql::setTokenEnabled(uint32 id, bool enabled) {
 		return true;
 	});
 }
+
 bool AccountDbBoostMySql::enableWebToken(uint32 id) {
 	return setTokenEnabled(id, true);
 }
+
 bool AccountDbBoostMySql::disableWebToken(uint32 id) {
 	return setTokenEnabled(id, false);
 }
+
 bool AccountDbBoostMySql::removeAllWebTokens() {
 	return connection_->run([&](Native& db) {
 		mysql::results result;
@@ -306,6 +344,7 @@ bool AccountDbBoostMySql::removeAllWebTokens() {
 		return true;
 	});
 }
+
 bool AccountDbBoostMySql::refreshWebToken(MmoAccount& account) {
 	return connection_->run([&](Native& db) {
 		mysql::results result;

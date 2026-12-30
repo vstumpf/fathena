@@ -17,7 +17,7 @@ public:
     std::unique_ptr<AccountDbSql> db;
     std::unique_ptr<MockSqlHandle> mockSqlHandle{std::make_unique<MockSqlHandle>()};
 
-    void dbInit() {
+    void SetUp() override {
         config.setProperty("login_server_ip", "127.0.0.1");
         config.setProperty("login_server_port", "3306");
         config.setProperty("login_server_id", "test_user");
@@ -29,6 +29,9 @@ public:
         config.setProperty("login_codepage", "utf8");
         config.setProperty("login_case_sensitive", "1");
 
+    }
+
+    void dbInit() {
         EXPECT_CALL(*mockSqlHandle, connect(StrEq("test_user"), StrEq("test_password"), StrEq("127.0.0.1"), 3306, StrEq("test_db")))
             .WillOnce(::testing::Return(SQL_SUCCESS));
 
@@ -47,7 +50,7 @@ public:
             }));
 
         db = std::make_unique<AccountDbSql>(std::move(mockSqlHandle), config);
-    didInit = db->init();
+        didInit = db->init();
     }
 };
 
@@ -56,17 +59,6 @@ TEST_F(AccountDbSqlTest, InitTest) {
 }
 
 TEST_F(AccountDbSqlTest, InitTestFailConnect) {
-    config.setProperty("login_server_ip", "127.0.0.1");
-    config.setProperty("login_server_port", "3306");
-    config.setProperty("login_server_id", "test_user");
-    config.setProperty("login_server_pw", "test_password");
-    config.setProperty("login_server_db", "test_db");
-    config.setProperty("login_server_account_db", "test_account_table");
-    config.setProperty("login_server_global_acc_reg_str_table", "test_global_acc_reg_str");
-    config.setProperty("login_server_global_acc_reg_num_table", "test_global_acc_reg_num");
-    config.setProperty("login_codepage", "utf8");
-    config.setProperty("login_case_sensitive", "1");
-
     EXPECT_CALL(*mockSqlHandle, connect(StrEq("test_user"), StrEq("test_password"), StrEq("127.0.0.1"), 3306, StrEq("test_db")))
         .WillOnce(::testing::Return(SQL_ERROR));
 
@@ -84,17 +76,6 @@ TEST_F(AccountDbSqlTest, InitTestFailConnect) {
 }
 
 TEST_F(AccountDbSqlTest, InitTestFailEncoding) {
-    config.setProperty("login_server_ip", "127.0.0.1");
-    config.setProperty("login_server_port", "3306");
-    config.setProperty("login_server_id", "test_user");
-    config.setProperty("login_server_pw", "test_password");
-    config.setProperty("login_server_db", "test_db");
-    config.setProperty("login_server_account_db", "test_account_table");
-    config.setProperty("login_server_global_acc_reg_str_table", "test_global_acc_reg_str");
-    config.setProperty("login_server_global_acc_reg_num_table", "test_global_acc_reg_num");
-    config.setProperty("login_codepage", "utf8");
-    config.setProperty("login_case_sensitive", "1");
-
     EXPECT_CALL(*mockSqlHandle, connect(StrEq("test_user"), StrEq("test_password"), StrEq("127.0.0.1"), 3306, StrEq("test_db")))
         .WillOnce(::testing::Return(SQL_SUCCESS));
 

@@ -1,5 +1,8 @@
 #include "BoostMySqlConnection.hpp"
 
+#include <algorithm>
+#include <cctype>
+
 #include <boost/mysql/is_fatal_error.hpp>
 #include <boost/mysql/src.hpp>
 
@@ -17,11 +20,9 @@ BoostMySqlConnection::BoostMySqlConnection(const BoostMySqlOptions& options) {
 		params_.server_address.emplace_unix_path(options.socket);
 	}
 	auto encoding = options.encoding;
-	for (auto& c : encoding) {
-		if (c >= 'A' && c <= 'Z') {
-			c += 'a' - 'A';
-		}
-	}
+	std::transform(encoding.begin(), encoding.end(), encoding.begin(), [](unsigned char c) {
+		return static_cast<char>(std::tolower(c));
+	});
 	validEncoding_ = encoding.empty() || encoding == "utf8mb4" || encoding == "utf8" || encoding == "ascii";
 	if (encoding == "ascii") {
 		params_.connection_collation = 11;
