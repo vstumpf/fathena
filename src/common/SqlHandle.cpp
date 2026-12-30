@@ -11,6 +11,8 @@ SqlHandle::SqlHandle() : handle_(Sql_Malloc(), Sql_Free) {
     }
 }
 
+SqlHandle::SqlHandle(Sql& borrowed) : handle_(&borrowed, [](Sql*) {}) {}
+
 int32_t SqlHandle::connect(const char* user, const char* passwd, const char* host, uint16_t port, const char* db) {
     return Sql_Connect(handle_.get(), user, passwd, host, port, db);
 }

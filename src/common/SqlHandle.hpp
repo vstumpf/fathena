@@ -9,6 +9,8 @@
 class SqlHandle : public ISqlHandle {
 public:
     SqlHandle();
+    // The caller must keep the connection alive for the lifetime of this wrapper.
+    explicit SqlHandle(Sql& borrowed);
     
     uint32_t getError() const override;
     int32_t connect(const char* user, const char* passwd, const char* host, uint16_t port, const char* db) override;

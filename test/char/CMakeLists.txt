@@ -1,0 +1,6 @@
+add_executable(ElementalDbSql_test elementaldb/ElementalDbSql_test.cpp)
+target_link_libraries(ElementalDbSql_test PRIVATE elementaldb GTest::gtest_main mocks)
+target_include_directories(ElementalDbSql_test PRIVATE ${RA_INCLUDE_DIRS})
+set_target_properties(ElementalDbSql_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test")
+gtest_discover_tests(ElementalDbSql_test)
+add_custom_target(char-tests DEPENDS ElementalDbSql_test)

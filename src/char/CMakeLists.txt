@@ -1,3 +1,5 @@
+add_subdirectory(elementaldb)
+
 add_library(char)
 
 target_sources(char PRIVATE
@@ -48,6 +50,7 @@ endif()
 
 target_link_libraries(char PUBLIC
 	common
+	elementaldb
 )
 
 add_executable(char-server "CharacterServerMain.cpp")
