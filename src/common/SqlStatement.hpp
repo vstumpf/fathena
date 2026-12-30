@@ -18,6 +18,7 @@ public:
     uint64_t lastInsertId() override;
     size_t numColumns() override;
     int32_t bindColumn(size_t idx, enum SqlDataType buffer_type, void* buffer, size_t buffer_len) override;
+    int32_t nextRow() override;
     void freeResult() override;
     void showDebug_(const char* debug_file, const unsigned long debug_line) const override;
 

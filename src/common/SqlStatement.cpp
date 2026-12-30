@@ -42,6 +42,10 @@ int32_t SqlStatement::bindColumn(size_t idx, enum SqlDataType buffer_type, void*
     return stmt_->BindColumn(idx, buffer_type, buffer, buffer_len);
 }
 
+int32_t SqlStatement::nextRow() {
+    return stmt_->NextRow();
+}
+
 void SqlStatement::freeResult() {
     stmt_->FreeResult();
 }

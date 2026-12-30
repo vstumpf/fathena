@@ -16,6 +16,7 @@ public:
     virtual uint64_t lastInsertId() = 0;
     virtual size_t numColumns() = 0;
     virtual int32_t bindColumn(size_t idx, enum SqlDataType buffer_type, void* buffer, size_t buffer_len) = 0;
+    virtual int32_t nextRow() = 0;
     virtual void freeResult() = 0;
     virtual void showDebug_(const char* debug_file, const unsigned long debug_line) const = 0;
 };
