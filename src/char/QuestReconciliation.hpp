@@ -5,6 +5,14 @@
 
 #include "questdb/QuestDb.hpp"
 
+/**
+ * Treats incoming as the character's complete quest log. Matches quests by ID,
+ * inserts new quests, updates only state and counters, and removes omitted quests.
+ * A failed fetch prevents all writes. If a write fails, the remaining writes
+ * are still attempted.
+ *
+ * @return true if the fetch and all writes succeeded.
+ */
 inline bool reconcileQuests(QuestDb& db, uint32 charId, const std::vector<quest>& incoming) {
 	std::vector<quest> existing;
 	if (!db.fetch(charId, existing)) {
