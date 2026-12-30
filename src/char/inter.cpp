@@ -989,6 +989,7 @@ int32 inter_init_sql(const char *file)
 	inter_mercenary_sql_init();
 	inter_elemental_sql_init();
 	inter_quest_sql_init();
+	inter_achievement_sql_init();
 	inter_mail_sql_init();
 	inter_auction_sql_init();
 	inter_clan_init();
@@ -1010,6 +1011,7 @@ void inter_final(void)
 	inter_mercenary_sql_final();
 	inter_elemental_sql_final();
 	inter_quest_sql_final();
+	inter_achievement_sql_final();
 	inter_mail_sql_final();
 	inter_auction_sql_final();
 	inter_clan_final();
