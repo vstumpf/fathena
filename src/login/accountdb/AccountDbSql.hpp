@@ -21,9 +21,9 @@ public:
 	~AccountDbSql();
 
 	explicit AccountDbSql(std::unique_ptr<ISqlHandle> sql, AccountDbConfig config = {});
- bool init() override;
+	bool init() override;
 
- // Creates a new account in this database.
+	// Creates a new account in this database.
 	// If acc->account_id is not -1, the provided value will be used.
 	// Otherwise the account_id will be auto-generated and written to acc->account_id.
 	//

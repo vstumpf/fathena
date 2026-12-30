@@ -662,7 +662,7 @@ int32 login_lan_config_read(const char *lancfgName) {
  * @return True:success, Fals:failure (file not found|readable)
  */
 bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts) {
-	char line[1024], w1[32], w2[1024];
+	char line[1024], w1[64], w2[1024];
 	FILE* fp = fopen(cfgName, "r");
 	if (fp == nullptr) {
 		ShowError("Configuration file (%s) not found.\n", cfgName);
@@ -672,7 +672,7 @@ bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accoun
 		if (line[0] == '/' && line[1] == '/')
 			continue;
 
-		if (sscanf(line, "%31[^:]: %1023[^\r\n]", w1, w2) < 2)
+		if (sscanf(line, "%63[^:]: %1023[^\r\n]", w1, w2) < 2)
 			continue;
 
 		// Config that loaded only when server started, not by reloading config file

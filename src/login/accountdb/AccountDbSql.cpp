@@ -18,7 +18,7 @@
 #include "MmoAccount.hpp"
 
 AccountDbSql::AccountDbSql(std::unique_ptr<ISqlHandle> sql, AccountDbConfig config)
- : accounts_(std::move(sql)), config_(std::move(config)) {}
+	: accounts_(std::move(sql)), config_(std::move(config)) {}
 
 AccountDbSql::~AccountDbSql() {
 	if (!initialized_) {
@@ -32,7 +32,9 @@ AccountDbSql::~AccountDbSql() {
 }
 
 bool AccountDbSql::init() {
-	if (!accounts_ || initialized_) return initialized_;
+	if (!accounts_ || initialized_) {
+		return initialized_;
+	}
 
 	if (SQL_ERROR == accounts_->connect(config_.db_username.c_str(), config_.db_password.c_str(), config_.db_hostname.c_str(), config_.db_port, config_.db_database.c_str())) {
 		ShowError("Account database connection failed.\n");
@@ -140,8 +142,7 @@ bool AccountDbSql::removeAllWebTokens() {
 }
 
 bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
-	static bool initialized = false;
-	static const char* query;
+	const char* query;
 
 	if (SQL_SUCCESS == accounts_->query("SELECT SHA2( 'test', 256 )")) {
 		query =
@@ -149,7 +150,6 @@ bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
 			"SHA2( CONCAT( UUID(), RAND() ), 256 ), %d ), "
 			"`web_auth_token_enabled` = '1' WHERE "
 			"`account_id` = '%d'";
-		initialized = true;
 	}
 	else if (SQL_SUCCESS == accounts_->query("SELECT MD5( 'test' )")) {
 		query =
@@ -157,7 +157,6 @@ bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
 			"CONCAT( UUID(), RAND() ) ), %d ), "
 			"`web_auth_token_enabled` = '1' WHERE "
 			"`account_id` = '%d'";
-		initialized = true;
 	}
 	else {
 		ShowWarning("Your MySQL does not support SHA2 and MD5 - no hashing will be used for login token creation.\n");
@@ -166,7 +165,6 @@ bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
 			"UPDATE `%s` SET `web_auth_token` = LEFT( CONCAT( "
 			"UUID(), RAND() ), %d ), `web_auth_token_enabled` = "
 			"'1' WHERE `account_id` = '%d'";
-		initialized = true;
 	}
 
 	const int32 MAX_RETRIES = 20;
@@ -185,7 +183,9 @@ bool AccountDbSql::refreshWebToken(MmoAccount& acc) {
 			safestrncpy(acc.web_auth_token, data, sizeof(acc.web_auth_token));
 			return true;
 		}
-		if (i == MAX_RETRIES || accounts_->getError() != 1062) break;
+		if (i == MAX_RETRIES || accounts_->getError() != 1062) {
+			break;
+		}
 		++i;
 	} while (true);
 

@@ -18,6 +18,9 @@ public:
 	using Native = boost::mysql::any_connection;
 	// Each operation runs at most once. Session-local resources expire on reconnect.
 	bool run(const std::function<bool(Native&)>& operation);
+	void invalidate() {
+		connected_ = false;
+	}
 	std::size_t generation() const {
 		return generation_;
 	}
