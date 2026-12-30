@@ -1,6 +1,7 @@
 add_subdirectory(achievementdb)
 add_subdirectory(clandb)
 add_subdirectory(elementaldb)
+add_subdirectory(mercenarydb)
 add_subdirectory(petdb)
 add_subdirectory(questdb)
 
@@ -57,6 +58,7 @@ target_link_libraries(char PUBLIC
 	achievementdb
 	clandb
 	elementaldb
+	mercenarydb
 	petdb
 	questdb
 )
