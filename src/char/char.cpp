@@ -34,6 +34,7 @@
 #include "char_mapif.hpp"
 #include "inter.hpp"
 #include "int_elemental.hpp"
+#include "int_quest.hpp"
 #include "int_guild.hpp"
 #include "int_homun.hpp"
 #include "int_mail.hpp"
@@ -1715,8 +1716,7 @@ enum e_char_del_response char_delete(struct char_session_data* sd, uint32 char_i
 		Sql_ShowDebug(sql_handle);
 
 	/* Quest Data */
-	if (SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id` = '%d'", schema_config.quest_db, char_id))
-		Sql_ShowDebug(sql_handle);
+	inter_quest_remove_all(char_id);
 
 	/* Achievement Data */
 	if (SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id` = '%d'", schema_config.achievement_table, char_id))

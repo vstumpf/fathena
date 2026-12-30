@@ -1,0 +1,15 @@
+#pragma once
+
+#include <vector>
+
+#include <common/mmo.hpp>
+
+class QuestDb {
+public:
+	virtual ~QuestDb() = default;
+	virtual bool fetch(uint32 charId, std::vector<quest>& quests) = 0;
+	virtual bool create(uint32 charId, const quest& entry) = 0;
+	virtual bool update(uint32 charId, const quest& entry) = 0;
+	virtual bool remove(uint32 charId, int32 questId) = 0;
+	virtual bool removeAll(uint32 charId) = 0;
+};
