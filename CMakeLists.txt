@@ -5,6 +5,11 @@ if(WITH_PCRE)
     list(APPEND VCPKG_MANIFEST_FEATURES "pcre")
 endif()
 
+option(ENABLE_BOOST_MYSQL "Enable Boost.MySQL database implementations" OFF)
+if(ENABLE_BOOST_MYSQL)
+    list(APPEND VCPKG_MANIFEST_FEATURES "boost-mysql")
+endif()
+
 project(rAthena)
 
 # Configure CMake Modules
