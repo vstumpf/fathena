@@ -10,6 +10,7 @@ function(add_char_db_test library name)
 endfunction()
 
 add_char_db_test(achievementdb AchievementDbSql_test)
+add_char_db_test(clandb ClanDbSql_test)
 add_char_db_test(elementaldb ElementalDbSql_test)
 add_char_db_test(petdb PetDbSql_test)
 add_char_db_test(questdb QuestDbSql_test)

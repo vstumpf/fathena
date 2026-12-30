@@ -1,4 +1,5 @@
 add_subdirectory(achievementdb)
+add_subdirectory(clandb)
 add_subdirectory(elementaldb)
 add_subdirectory(petdb)
 add_subdirectory(questdb)
@@ -54,6 +55,7 @@ endif()
 target_link_libraries(char PUBLIC
 	common
 	achievementdb
+	clandb
 	elementaldb
 	petdb
 	questdb
