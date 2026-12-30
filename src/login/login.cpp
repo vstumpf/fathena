@@ -29,7 +29,7 @@
 #include "loginclif.hpp"
 #include "logincnslif.hpp"
 #include "loginlog.hpp"
-#include "accountdb/AccountDbSql.hpp"
+#include "accountdb/AccountDbFactory.hpp"
 #include "ipbandb/IpBanDbSql.hpp"
 
 using namespace rathena;
@@ -925,7 +925,11 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 	ipbanDb_ = std::make_unique<IpBanDbSql>();
 
 	login_config_read(LOGIN_CONF_NAME, true, &accounts);
-	accountDb_ = std::make_unique<AccountDbSql>(std::make_unique<SqlHandle>(), accounts);
+	accountDb_ = makeAccountDb(accounts);
+	if (!accountDb_ || !accountDb_->init()) {
+		ShowFatalError("Failed to initialize account database.\n");
+		return false;
+	}
 	msg_config_read(LOGIN_MSG_CONF_NAME);
 	login_lan_config_read(LAN_CONF_NAME);
 	//end config
@@ -952,17 +956,6 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 	add_timer_func_list(login_vip_timeout_timer, "login_vip_timeout_timer");
 #endif // VIP_ENABLE
 	add_timer_interval(gettick() + 600*1000, login_online_data_cleanup, 0, 0, 600*1000);
-
-	// Account database init
-	if (accountDb_ == nullptr) {
-		ShowFatalError("do_init: account engine not found.\n");
-		return false;
-	} else {
-		if (!accountDb_->init()) {
-			ShowFatalError("do_init: Failed to initialize account engine.\n");
-			return false;
-		}
-	}
 
 	// Make sure ipban engine is initialized
 	if (ipbanDb_ == nullptr) {

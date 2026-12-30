@@ -507,3 +507,50 @@ TEST_F(AccountDbSqlTest, TestLoadFromUsername) {
     EXPECT_EQ(acc.old_group, 0);
 #endif // VIP_ENABLE
 }
+
+TEST_F(AccountDbSqlTest, Uninitialized) {
+    EXPECT_CALL(*mockSqlHandle, MOCKquery(testing::_)).Times(0);
+    AccountDbSql unused(std::move(mockSqlHandle));
+}
+
+TEST_F(AccountDbSqlTest, FailedStartupCleanup) {
+    EXPECT_CALL(*mockSqlHandle, connect(testing::_,testing::_,testing::_,testing::_,testing::_))
+        .WillOnce(testing::Return(SQL_SUCCESS));
+    EXPECT_CALL(*mockSqlHandle, MOCKquery(testing::_)).WillOnce(testing::Return(SQL_ERROR));
+    AccountDbSql failed(std::move(mockSqlHandle));
+    EXPECT_FALSE(failed.init());
+}
+
+TEST_F(AccountDbSqlTest, FailedShutdownCleanup) {
+    auto* handle = mockSqlHandle.get();
+    dbInit();
+    EXPECT_CALL(*handle, MOCKquery(StrEq("UPDATE `test_account_table` SET `web_auth_token` = NULL")))
+        .WillOnce(testing::Return(SQL_ERROR));
+    EXPECT_CALL(*handle, showDebug_(testing::_, testing::_));
+    db.reset();
+}
+
+TEST_F(AccountDbSqlTest, TokenRetriesAreBounded) {
+    auto* handle = mockSqlHandle.get();
+    dbInit();
+    EXPECT_CALL(*handle, MOCKquery(testing::StartsWith("SELECT SHA2"))).WillOnce(testing::Return(SQL_SUCCESS));
+    EXPECT_CALL(*handle, MOCKquery(testing::HasSubstr("LEFT("))).Times(21).WillRepeatedly(testing::Return(SQL_ERROR));
+    EXPECT_CALL(*handle, getError()).Times(20).WillRepeatedly(testing::Return(1062));
+    MmoAccount account{};
+    EXPECT_FALSE(db->refreshWebToken(account));
+}
+
+TEST_F(AccountDbSqlTest, SignedBigint) {
+    auto* handle = mockSqlHandle.get();
+    dbInit();
+    EXPECT_CALL(*handle, MOCKquery(testing::StartsWith("SELECT"))).WillOnce(testing::Return(SQL_SUCCESS));
+    EXPECT_CALL(*handle, nextRow()).WillOnce(testing::Return(SQL_SUCCESS)).WillOnce(testing::Return(SQL_NO_DATA));
+    EXPECT_CALL(*handle, getData(testing::_, testing::_, nullptr))
+        .WillRepeatedly(Invoke([](size_t col, char** data, size_t*) {
+            *data = const_cast<char*>(col == 0 ? "key" : col == 1 ? "1" : "-4294967299");
+            return SQL_SUCCESS;
+        }));
+    auto rows = db->loadGlobalAccRegNum(1);
+    ASSERT_EQ(rows.size(), 1);
+    EXPECT_EQ(rows.front().value, static_cast<uint64>(-4294967299LL));
+}
