@@ -18,7 +18,8 @@ target_link_libraries(mocks INTERFACE GTest::gmock)
 
 add_subdirectory(common)
 add_subdirectory(login)
+add_subdirectory(char)
 
 add_custom_target(tests
-    DEPENDS common-tests login-tests
+    DEPENDS common-tests login-tests char-tests
 )
