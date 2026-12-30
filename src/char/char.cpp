@@ -34,6 +34,7 @@
 #include "char_mapif.hpp"
 #include "inter.hpp"
 #include "int_achievement.hpp"
+#include "int_clan.hpp"
 #include "int_elemental.hpp"
 #include "int_guild.hpp"
 #include "int_homun.hpp"
@@ -2227,9 +2228,7 @@ TIMER_FUNC(char_clan_member_cleanup){
 		return 0;
 	}
 
-	if( SQL_ERROR == Sql_Query( sql_handle, "UPDATE `%s` SET `clan_id`='0' WHERE `online`='0' AND `clan_id`<>'0' AND `last_login` IS NOT NULL AND `last_login` <= NOW() - INTERVAL %d DAY", schema_config.char_db, charserv_config.clan_remove_inactive_days ) ){
-		Sql_ShowDebug(sql_handle);
-	}
+	inter_clan_remove_inactive_members(charserv_config.clan_remove_inactive_days);
 
 	return 0;
 }
@@ -2716,7 +2715,7 @@ void char_set_default_sql(){
 	safestrncpy(schema_config.acc_reg_str_table,"acc_reg_str",sizeof(schema_config.acc_reg_str_table));
 	safestrncpy(schema_config.acc_reg_num_table,"acc_reg_num",sizeof(schema_config.acc_reg_num_table));
 	safestrncpy(schema_config.clan_table,"clan",sizeof(schema_config.clan_table));
-	safestrncpy(schema_config.clan_table,"clan_alliance",sizeof(schema_config.clan_alliance_table));
+	safestrncpy(schema_config.clan_alliance_table,"clan_alliance",sizeof(schema_config.clan_alliance_table));
 	safestrncpy(schema_config.achievement_table,"achievement",sizeof(schema_config.achievement_table));
 }
 
