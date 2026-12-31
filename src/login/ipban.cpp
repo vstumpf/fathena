@@ -8,30 +8,18 @@
 
 #include <common/cbasetypes.hpp>
 #include <common/showmsg.hpp>
-#include <common/SqlHandle.hpp>
 #include <common/strlib.hpp>
 #include <common/timer.hpp>
 
 #include "ipbandb/IpBanDb.hpp"
-#include "ipbandb/IpBanDbSql.hpp"
 
 #include "login.hpp"
 #include "loginlog.hpp"
 
 
-std::string ipban_db_hostname = "127.0.0.1";
-uint16 ipban_db_port = 3306;
-std::string ipban_db_username = "ragnarok";
-std::string ipban_db_password = "";
-std::string ipban_db_database = "ragnarok";
-std::string ipban_codepage = "";
-std::string ipban_table = "ipbanlist";
-
-// globals
 static int32 cleanup_timer_id = INVALID_TIMER;
 static bool ipban_inited = false;
 
-static std::unique_ptr<IpBanDb> ipban_db;
 
 //early declaration
 TIMER_FUNC(ipban_cleanup);
@@ -42,13 +30,12 @@ TIMER_FUNC(ipban_cleanup);
  * @return true if found or error, false if not in list
  */
 bool ipban_check(uint32 ip) {
-	uint8* p = (uint8*)&ip;
-	char* data = nullptr;
 
 	if( !login_config.ipban )
 		return false;// ipban disabled
 
 	return getIpBanDb()->fetch(ip);
+	return true;
 }
 
 /**
@@ -100,9 +87,6 @@ bool ipban_config_read(const char* key, const char* value) {
 	if( ipban_inited )
 		return false;// settings can only be changed before init
 
-	if (getIpBanDb()->setProperty(key, value))
-		return true;
-
 	const char* signature = "ipban_";
 	if( strncmpi(key, signature, strlen(signature)) == 0 )
 	{
@@ -137,17 +121,17 @@ bool ipban_config_read(const char* key, const char* value) {
  * Initialize the module.
  * Launched at login-serv start, create db or other long scope variable here.
  */
-void ipban_init(void) {
-	ipban_inited = true;
+bool ipban_init(void) {
 
 	if( !login_config.ipban )
-		return;// ipban disabled
+		return true;
 
-	if (!getIpBanDb()->init(std::make_unique<SqlHandle>())) {
+	if (!getIpBanDb() || !getIpBanDb()->init()) {
 		ShowError("Ipban database initialization failed.\n");
-		exit(EXIT_FAILURE);
+		return false;
 	}
 
+	ipban_inited = true;
 	ShowInfo("Ipban connection made.\n");
 
 	if( login_config.ipban_cleanup_interval > 0 )
@@ -156,6 +140,7 @@ void ipban_init(void) {
 		cleanup_timer_id = add_timer_interval(gettick()+10, ipban_cleanup, 0, 0, login_config.ipban_cleanup_interval*1000);
 	} else // make sure it gets cleaned up on login-server start regardless of interval-based cleanups
 		ipban_cleanup(0,0,0,0);
+	return true;
 }
 
 /**
@@ -163,7 +148,7 @@ void ipban_init(void) {
  * Launched at login-serv end, cleanup db connection or other thing here.
  */
 void ipban_final(void) {
-	if( !login_config.ipban )
+	if( !ipban_inited )
 		return;// ipban disabled
 
 	if( login_config.ipban_cleanup_interval > 0 )

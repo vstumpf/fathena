@@ -1,7 +1,5 @@
 #pragma once
 
-#include <memory>
-#include <string>
 #include <string_view>
 
 #include <common/cbasetypes.hpp>
@@ -10,11 +8,8 @@ class IpBanDb {
 public:
 	virtual ~IpBanDb() = default;
 
-	virtual bool init(std::unique_ptr<ISqlHandle> sqlHandle) = 0;
+	virtual bool init() = 0;
 
-	// Set a property in the database
-	virtual bool setProperty(std::string_view key, std::string_view value) = 0;
-	
 	// Checks if the given IP is banned
 	virtual bool fetch(uint32 ip) = 0;
 
@@ -24,4 +19,3 @@ public:
 	// Cleans up expired bans
 	virtual bool cleanup() = 0;
 };
-

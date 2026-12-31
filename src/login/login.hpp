@@ -143,7 +143,8 @@ int32 login_msg_config_read(const char *cfgName);
 const char* login_msg_txt(int32 msg_number);
 void login_do_final_msg(void);
 struct AccountDbConfig;
-bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts = nullptr);
+struct IpBanDbConfig;
+bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts = nullptr, IpBanDbConfig* ipBans = nullptr);
 
 /// Online User Database [Wizputer]
 struct online_login_data {

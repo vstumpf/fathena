@@ -30,7 +30,7 @@
 #include "logincnslif.hpp"
 #include "loginlog.hpp"
 #include "accountdb/AccountDbFactory.hpp"
-#include "ipbandb/IpBanDbSql.hpp"
+#include "ipbandb/IpBanDbFactory.hpp"
 
 using namespace rathena;
 using namespace rathena::server_login;
@@ -661,7 +661,7 @@ int32 login_lan_config_read(const char *lancfgName) {
  * @param normal: Config read normally when server started
  * @return True:success, Fals:failure (file not found|readable)
  */
-bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts) {
+bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts, IpBanDbConfig* ipBans) {
 	char line[1024], w1[64], w2[1024];
 	FILE* fp = fopen(cfgName, "r");
 	if (fp == nullptr) {
@@ -797,11 +797,11 @@ bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accoun
 		}
 #endif
 		else if(!strcmpi(w1, "import"))
-			login_config_read(w2, normal, accounts);
+			login_config_read(w2, normal, accounts, ipBans);
 		else {// try the account engines
 			if (!normal)
 				continue;
-			if (accounts && accounts->setProperty(w1, w2))
+			if ((accounts && accounts->setProperty(w1, w2)) || (ipBans && ipBans->setProperty(w1, w2)))
 				continue;
 			// try others
 			ipban_config_read(w1, w2);
@@ -922,9 +922,9 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 
 	// initialize engine
 	AccountDbConfig accounts;
-	ipbanDb_ = std::make_unique<IpBanDbSql>();
+	IpBanDbConfig ipBans;
 
-	login_config_read(LOGIN_CONF_NAME, true, &accounts);
+	login_config_read(LOGIN_CONF_NAME, true, &accounts, &ipBans);
 	accountDb_ = makeAccountDb(accounts);
 	if (!accountDb_ || !accountDb_->init()) {
 		ShowFatalError("Failed to initialize account database.\n");
@@ -942,7 +942,11 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 		loginlog_init();
 
 	// initialize static and dynamic ipban system
-	ipban_init();
+	if (login_config.ipban) {
+		ipbanDb_ = makeIpBanDb(ipBans);
+		if (!ipban_init())
+			return false;
+	}
 
 	add_timer_func_list(login_waiting_disconnect_timer, "waiting_disconnect_timer");
 
@@ -956,12 +960,6 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 	add_timer_func_list(login_vip_timeout_timer, "login_vip_timeout_timer");
 #endif // VIP_ENABLE
 	add_timer_interval(gettick() + 600*1000, login_online_data_cleanup, 0, 0, 600*1000);
-
-	// Make sure ipban engine is initialized
-	if (ipbanDb_ == nullptr) {
-		ShowFatalError("do_init: ipban engine not found.\n");
-		return false;
-	}
 
 	// server port open & binding
 	if( (login_fd = make_listen_bind(login_config.login_ip,login_config.login_port)) == -1 ) {
