@@ -40,7 +40,7 @@ Keep the existing single-writer assumption for generated IDs. Allocation uses th
 
 ## Disposable contract tests
 
-Account initialization and shutdown clear web tokens. Use only disposable local databases. The Linux helper starts a fresh Docker container, loads `sql-files/main.sql`, runs all registered contracts against cloned tables, checks the four backend combinations and disabled IP banning and stops the container. It uses a dedicated test user and schema and ignores the normal account configuration.
+Account initialization and shutdown clear web tokens. Use only disposable local databases. The Linux helper starts a fresh Docker container, loads `sql-files/main.sql`, runs all registered contracts against cloned tables, checks login startup with both backends set to SQL, both set to Boost.MySQL, and IP banning disabled, and stops the container. It uses a dedicated test user and schema and ignores the normal account configuration.
 
 ```sh
 cmake --preset ci-test-linux -DENABLE_BOOST_MYSQL=ON -DENABLE_DB_INTEGRATION_TESTS=ON

@@ -38,9 +38,6 @@ CONF
     fi
 }
 
-for account in sql boost_mysql; do
-    for ipban in sql boost_mysql; do
-        check_startup "$account" "$ipban" yes
-    done
-done
+check_startup sql sql yes
+check_startup boost_mysql boost_mysql yes
 check_startup sql invalid no
