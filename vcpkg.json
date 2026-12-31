@@ -5,7 +5,7 @@
   "features": {
     "boost-mysql": {
       "description": "Boost.MySQL database implementations",
-      "dependencies": ["boost-mysql"]
+      "dependencies": ["boost-mysql", "boost-numeric-conversion"]
     },
     "pcre": {
       "description": "NPC chat patterns and preg_match",

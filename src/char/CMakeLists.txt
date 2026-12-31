@@ -26,6 +26,7 @@ target_sources(char PRIVATE
 	"int_quest.cpp"
 	"int_storage.cpp"
 	"inter.cpp"
+    "CharacterDatabases.cpp"
 )
 
 if(WIN32)

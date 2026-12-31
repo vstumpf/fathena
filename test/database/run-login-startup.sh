@@ -20,7 +20,7 @@ ipban_db_db: fathena_contract
 CONF
     cat >"$work/login.conf" <<CONF
 bind_ip: 127.0.0.1
-login_port: 16900
+login_port: ${LOGIN_TEST_PORT:-16900}
 ipban_enable: $enabled
 log_login: no
 import: $work/databases.conf

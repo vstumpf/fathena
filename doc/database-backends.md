@@ -62,3 +62,13 @@ endif()
 ```
 
 The shared runner and compatibility workflow pick up the new suite automatically.
+
+## Character server
+
+Set `char_server_backend` in `conf/inter_athena.conf` to `sql` (default) or
+`boost_mysql`. Individual settings below override this default. Boost modules
+share one synchronous session using character credentials and optionally
+`char_server_socket`. Direct SQL consumers still need the legacy connection.
+Invalid settings or selecting Boost without build support prevent startup.
+
+- `elemental_db_backend`

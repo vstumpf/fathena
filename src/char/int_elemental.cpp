@@ -11,7 +11,8 @@
 #include <common/socket.hpp>
 #include <common/SqlHandle.hpp>
 
-#include "elementaldb/ElementalDbSql.hpp"
+#include "CharacterDatabases.hpp"
+#include "elementaldb/ElementalDbFactory.hpp"
 
 #include "char.hpp"
 #include "inter.hpp"
@@ -83,7 +84,9 @@ void mapif_parse_elemental_save(int32 fd, struct s_elemental* ele) {
 }
 
 void inter_elemental_sql_init(void) {
-	elementalDb = std::make_unique<ElementalDbSql>(std::make_unique<SqlHandle>(*sql_handle), schema_config.elemental_db);
+	elementalDb = makeElementalDb(characterDatabases.elemental,
+        characterDatabases.elemental == DatabaseBackend::Sql ? std::make_unique<SqlHandle>(*sql_handle) : nullptr,
+        characterDatabases.connection, schema_config.elemental_db);
 }
 void inter_elemental_sql_final(void) {
 	elementalDb.reset();

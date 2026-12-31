@@ -1,6 +1,7 @@
 // Copyright (c) rAthena Dev Teams - Licensed under GNU GPL
 // For more information, see LICENCE in the main folder
 
+#include "CharacterDatabases.hpp"
 #include "inter.hpp"
 
 #include <cstdlib>
@@ -842,6 +843,9 @@ int32 inter_config_read(const char* cfgName)
 		if (sscanf(line, "%23[^:]: %1023[^\r\n]", w1, w2) != 2)
 			continue;
 
+		if (readCharacterBackend(w1, w2))
+			continue;
+
 		if(!strcmpi(w1,"char_server_ip"))
 			char_server_ip = w2;
 		else if(!strcmpi(w1,"char_server_port"))
@@ -980,6 +984,9 @@ int32 inter_init_sql(const char *file)
 			Sql_ShowDebug(sql_handle);
 	}
 
+	if (!startCharacterDatabases(char_server_ip, char_server_port, char_server_id, char_server_pw, char_server_db, default_codepage))
+		exit(EXIT_FAILURE);
+
 	interServerDb.load();
 	inter_guild_sql_init();
 	inter_storage_sql_init();
@@ -1015,6 +1022,7 @@ void inter_final(void)
 	inter_mail_sql_final();
 	inter_auction_sql_final();
 	inter_clan_final();
+	stopCharacterDatabases();
 
 	if(geoip_cache) aFree(geoip_cache);
 	
