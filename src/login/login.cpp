@@ -886,6 +886,7 @@ void LoginServer::finalize(){
 
 	do_final_msg();
 	ipban_final();
+	ipbanDb_.reset();
 	do_final_loginclif();
 	do_final_logincnslif();
 

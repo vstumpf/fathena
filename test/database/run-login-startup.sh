@@ -25,7 +25,7 @@ ipban_enable: $enabled
 log_login: no
 import: $work/databases.conf
 CONF
-    "${LOGIN_SERVER:-./login-server}" --run-once --login-config "$work/login.conf" | tee "$work/startup.log"
+    "${LOGIN_SERVER:-./login-server}" --run-once --login-config "$work/login.conf" 2>&1 | tee "$work/startup.log"
     grep -q "Account database backend: $backend" "$work/startup.log"
     if [[ $enabled == yes ]]; then
         grep -q "IP ban database backend: $bans" "$work/startup.log"
@@ -33,6 +33,9 @@ CONF
         exit 1
     fi
     grep -q "login-server is ready" "$work/startup.log"
+    if grep -Eq "Memory leaks found|invalid pointer" "$work/startup.log"; then
+        exit 1
+    fi
 }
 
 for account in sql boost_mysql; do
