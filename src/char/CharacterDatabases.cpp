@@ -21,6 +21,7 @@ struct Selection {
 	std::optional<DatabaseBackend> overrideBackend;
 };
 Selection selections[] = {
+	{"quest", characterDatabases.quest, {}},
 	{"elemental", characterDatabases.elemental, {}},
 };
 #ifdef ENABLE_BOOST_MYSQL

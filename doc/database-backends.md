@@ -72,3 +72,4 @@ share one synchronous session using character credentials and optionally
 Invalid settings or selecting Boost without build support prevent startup.
 
 - `elemental_db_backend`
+- `quest_db_backend`

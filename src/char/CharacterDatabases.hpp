@@ -6,6 +6,7 @@ class BoostMySqlConnection;
 
 struct CharacterDatabases {
 	DatabaseBackend elemental = DatabaseBackend::Sql;
+	DatabaseBackend quest = DatabaseBackend::Sql;
 	BoostMySqlConnection* connection = nullptr;
 };
 extern CharacterDatabases characterDatabases;
