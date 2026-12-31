@@ -19,9 +19,7 @@ bool AccountDbConfig::setProperty(std::string_view key, std::string_view value) 
 	if (key.rfind(LOGIN_SERVER_PROPERTY_PREFIX, 0) == 0) {
 		key.remove_prefix(LOGIN_SERVER_PROPERTY_PREFIX.length());
 		if (key == "backend") {
-			backend = value == "boost_mysql" ? AccountDbBackend::BoostMySql
-					  : value == "sql"       ? AccountDbBackend::Sql
-											 : AccountDbBackend::Invalid;
+			backend = parseDatabaseBackend(value);
 		}
 		else if (key == "socket") {
 			socket = value;

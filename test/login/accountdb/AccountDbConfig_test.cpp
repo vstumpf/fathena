@@ -3,7 +3,7 @@
 #include <login/accountdb/AccountDbFactory.hpp>
 TEST(AccountDbConfigTest, DefaultsAndOverrides) {
 	AccountDbConfig config;
-	EXPECT_EQ(config.backend, AccountDbBackend::Sql);
+	EXPECT_EQ(config.backend, DatabaseBackend::Sql);
 	EXPECT_EQ(config.db_hostname, "127.0.0.1");
 	EXPECT_EQ(config.db_port, 3306);
 	EXPECT_EQ(config.account_table, "login");
@@ -25,7 +25,7 @@ TEST(AccountDbConfigTest, Selection) {
 	config.setProperty("login_server_backend", "unknown");
 	EXPECT_FALSE(makeAccountDb(config));
 	config.setProperty("login_server_backend", "boost_mysql");
-	EXPECT_EQ(config.backend, AccountDbBackend::BoostMySql);
+	EXPECT_EQ(config.backend, DatabaseBackend::BoostMySql);
 #ifdef ENABLE_BOOST_MYSQL
 	EXPECT_TRUE(makeAccountDb(config));
 #else

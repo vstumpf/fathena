@@ -1,41 +1,14 @@
 #include <cstdlib>
 #include <cstring>
-#include <stdexcept>
 
-#include <gtest/gtest.h>
-
-#include <mysql.h>
-
-#include <common/timer.hpp>
 #include <login/accountdb/AccountDbFactory.hpp>
 
+#include "DatabaseTestFixture.hpp"
 namespace {
-class AccountDbContractTest : public testing::TestWithParam<AccountDbBackend> {
+class AccountDbContractTest : public DatabaseTestFixture {
 protected:
 	AccountDbConfig config;
-	std::unique_ptr<MYSQL, decltype(&mysql_close)> observer{mysql_init(nullptr), mysql_close};
 	std::unique_ptr<AccountDb> db;
-	static void SetUpTestSuite() {
-		timer_init();
-	}
-	static void TearDownTestSuite() {
-		timer_final();
-	}
-	void execute(const std::string& sql) {
-		if (mysql_query(observer.get(), sql.c_str())) {
-			throw std::runtime_error(mysql_error(observer.get()));
-		}
-	}
-	std::string scalar(const std::string& sql) {
-		execute(sql);
-		std::unique_ptr<MYSQL_RES, decltype(&mysql_free_result)> result(mysql_store_result(observer.get()),
-																		mysql_free_result);
-		if (!result || mysql_num_rows(result.get()) != 1) {
-			throw std::runtime_error("Expected a single row");
-		}
-		auto row = mysql_fetch_row(result.get());
-		return row[0] ? row[0] : "NULL";
-	}
 	void open() {
 		db.reset();
 		db = makeAccountDb(config);
@@ -43,37 +16,18 @@ protected:
 		ASSERT_TRUE(db->init());
 	}
 	void SetUp() override {
-		// Never import server settings. Only use a dedicated local contract database.
-		auto port = std::getenv("FATHENA_TEST_PORT");
-		ASSERT_NE(port, nullptr);
-		auto n = std::stoul(port);
-		ASSERT_GT(n, 0);
-		ASSERT_LE(n, 65535);
-		config.backend = GetParam();
-		config.db_port = n;
-		config.db_hostname = "127.0.0.1";
-		config.db_database = "fathena_contract";
-		config.db_username = "contract";
-		config.db_password = "local-contract";
-		config.codepage = "utf8mb4";
+		ASSERT_NO_FATAL_FAILURE(connectObserver(config));
 		config.account_table = "contract_login";
 		config.global_acc_reg_num_table = "contract_num";
 		config.global_acc_reg_str_table = "contract_str";
-		ASSERT_TRUE(observer);
-		ASSERT_TRUE(mysql_real_connect(observer.get(),
-									   config.db_hostname.c_str(),
-									   config.db_username.c_str(),
-									   config.db_password.c_str(),
-									   config.db_database.c_str(),
-									   config.db_port,
-									   nullptr,
-									   0))
-			<< mysql_error(observer.get());
-		execute("DROP TABLE IF EXISTS contract_login,contract_num,contract_str");
-		execute("CREATE TABLE contract_login LIKE login");
-		execute("CREATE TABLE contract_num LIKE global_acc_reg_num");
-		execute("CREATE TABLE contract_str LIKE global_acc_reg_str");
+		cloneTable(config.account_table, "login");
+		cloneTable(config.global_acc_reg_num_table, "global_acc_reg_num");
+		cloneTable(config.global_acc_reg_str_table, "global_acc_reg_str");
 		ASSERT_NO_FATAL_FAILURE(open());
+	}
+	void TearDown() override {
+		db.reset();
+		DatabaseTestFixture::TearDown();
 	}
 	MmoAccount account(uint32 id = 42) {
 		MmoAccount a{};
@@ -224,16 +178,13 @@ TEST_P(AccountDbContractTest, AtomicRemoval) {
 }
 #ifdef ENABLE_BOOST_MYSQL
 TEST_P(AccountDbContractTest, SessionRecovery) {
-	if (GetParam() != AccountDbBackend::BoostMySql) {
+	if (GetParam() != DatabaseBackend::BoostMySql) {
 		GTEST_SKIP();
 	}
 	auto a = account();
 	ASSERT_TRUE(db->create(a));
 	ASSERT_TRUE(db->save(a));
-	auto id = scalar(
-		"SELECT ID FROM information_schema.PROCESSLIST WHERE DB=DATABASE() AND USER='contract' AND "
-		"ID<>CONNECTION_ID()");
-	execute("KILL CONNECTION " + id);
+	disconnectBackend();
 	a.logincount = 8;
 	EXPECT_FALSE(db->save(a));
 	EXPECT_EQ(scalar("SELECT logincount FROM contract_login"), "0");
@@ -241,7 +192,7 @@ TEST_P(AccountDbContractTest, SessionRecovery) {
 	EXPECT_EQ(scalar("SELECT logincount FROM contract_login"), "8");
 }
 TEST_P(AccountDbContractTest, SocketAndEncoding) {
-	if (GetParam() != AccountDbBackend::BoostMySql || !std::getenv("FATHENA_TEST_SOCKET")) {
+	if (GetParam() != DatabaseBackend::BoostMySql || !std::getenv("FATHENA_TEST_SOCKET")) {
 		GTEST_SKIP();
 	}
 	config.socket = std::getenv("FATHENA_TEST_SOCKET");
@@ -252,12 +203,5 @@ TEST_P(AccountDbContractTest, SocketAndEncoding) {
 	EXPECT_FALSE(db->init());
 }
 #endif
-INSTANTIATE_TEST_SUITE_P(Backends,
-						 AccountDbContractTest,
-						 testing::Values(AccountDbBackend::Sql
-#ifdef ENABLE_BOOST_MYSQL
-										 ,
-										 AccountDbBackend::BoostMySql
-#endif
-										 ));
+INSTANTIATE_TEST_SUITE_P(Backends, AccountDbContractTest, databaseBackends());
 } // namespace

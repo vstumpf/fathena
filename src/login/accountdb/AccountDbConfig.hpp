@@ -2,13 +2,9 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
-enum class AccountDbBackend {
-	Sql,
-	BoostMySql,
-	Invalid
-};
+#include <common/database/DatabaseBackend.hpp>
 struct AccountDbConfig {
-	AccountDbBackend backend{AccountDbBackend::Sql};
+	DatabaseBackend backend{DatabaseBackend::Sql};
 	std::string socket;
 	std::string db_hostname{"127.0.0.1"};
 	std::uint16_t db_port{3306};

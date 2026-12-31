@@ -8,12 +8,12 @@
 
 std::unique_ptr<AccountDb> makeAccountDb(const AccountDbConfig& config) {
 	switch (config.backend) {
-		case AccountDbBackend::Sql:
-			ShowInfo("Account database backend: sql\n");
+		case DatabaseBackend::Sql:
+			ShowInfo("Account database backend: %s\n", databaseBackendName(config.backend));
 			return std::make_unique<AccountDbSql>(std::make_unique<SqlHandle>(), config);
-		case AccountDbBackend::BoostMySql:
+		case DatabaseBackend::BoostMySql:
 #ifdef ENABLE_BOOST_MYSQL
-			ShowInfo("Account database backend: boost_mysql\n");
+			ShowInfo("Account database backend: %s\n", databaseBackendName(config.backend));
 			return std::make_unique<AccountDbBoostMySql>(
 				std::make_unique<BoostMySqlConnection>(BoostMySqlOptions{config.db_hostname,
 																		 config.db_username,

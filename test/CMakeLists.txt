@@ -16,6 +16,10 @@ add_library(mocks INTERFACE)
 target_include_directories(mocks INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(mocks INTERFACE GTest::gmock)
 
+if(ENABLE_DB_INTEGRATION_TESTS)
+    add_subdirectory(database)
+endif()
+
 add_subdirectory(common)
 add_subdirectory(login)
 add_subdirectory(char)

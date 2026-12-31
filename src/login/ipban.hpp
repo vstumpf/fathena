@@ -32,7 +32,7 @@ bool ipban_config_read(const char* key, const char* value);
  * Initialize the module.
  * Launched at login-serv start, create db or other long scope variable here.
  */
-void ipban_init(void);
+bool ipban_init(void);
 
 /**
  * Destroy the module.

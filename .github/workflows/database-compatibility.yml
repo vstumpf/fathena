@@ -1,21 +1,26 @@
-name: Account database compatibility
+name: Database compatibility
 on:
   workflow_dispatch:
   pull_request:
     paths:
-      - '.github/workflows/account-database.yml'
+      - '.github/workflows/database-compatibility.yml'
       - 'CMakeLists.txt'
       - 'vcpkg*.json'
       - 'src/common/**'
       - 'src/login/**'
-      - 'test/login/**'
-      - 'sql-files/main.sql'
+      - 'src/char/**'
+      - 'test/**'
+      - '**/CMakeLists.txt'
+      - '**/*.cmake'
+      - 'CMakePresets.json'
+      - 'conf/inter_athena.conf'
+      - 'sql-files/**'
 
 permissions:
   contents: read
 
 jobs:
-  accounts:
+  databases:
     strategy:
       fail-fast: false
       matrix:
@@ -65,8 +70,8 @@ jobs:
         run: |
           cmake --build build --parallel 2 --target tests
           ctest --test-dir build -LE database --output-on-failure
-      - name: Test both account backends
+      - name: Run database contracts
         if: matrix.image
         run: |
-          cmake --build build --parallel 2 --target AccountDbContract_test
-          bash test/login/accountdb/run-contract.sh ${{ matrix.image }}
+          cmake --build build --parallel 2 --target database-tests
+          bash test/database/run-contracts.sh ${{ matrix.image }}
