@@ -12,7 +12,8 @@
 #include <common/strlib.hpp>
 
 #include "AchievementReconciliation.hpp"
-#include "achievementdb/AchievementDbSql.hpp"
+#include "CharacterDatabases.hpp"
+#include "achievementdb/AchievementDbFactory.hpp"
 #include "char.hpp"
 #include "inter.hpp"
 #include "int_mail.hpp"
@@ -20,7 +21,11 @@
 static std::unique_ptr<AchievementDb> achievementDb;
 
 void inter_achievement_sql_init() {
-	achievementDb = std::make_unique<AchievementDbSql>(std::make_unique<SqlHandle>(*sql_handle), schema_config.achievement_table);
+	achievementDb = makeAchievementDb(
+		characterDatabases.achievement,
+		characterDatabases.achievement == DatabaseBackend::Sql ? std::make_unique<SqlHandle>(*sql_handle) : nullptr,
+		characterDatabases.connection,
+		schema_config.achievement_table);
 }
 
 void inter_achievement_sql_final() {

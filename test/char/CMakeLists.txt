@@ -31,3 +31,7 @@ endif()
 if(ENABLE_DB_INTEGRATION_TESTS)
     add_database_contract_test(PetDbContract petdb)
 endif()
+
+if(ENABLE_DB_INTEGRATION_TESTS)
+    add_database_contract_test(AchievementDbContract achievementdb)
+endif()
