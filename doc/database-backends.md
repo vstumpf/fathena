@@ -76,3 +76,4 @@ Invalid settings or selecting Boost without build support prevent startup.
 - `clan_db_backend`
 - `pet_db_backend`
 - `achievement_db_backend`
+- `mercenary_db_backend`

@@ -13,7 +13,8 @@
 
 #include "char.hpp"
 #include "inter.hpp"
-#include "mercenarydb/MercenaryDbSql.hpp"
+#include "CharacterDatabases.hpp"
+#include "mercenarydb/MercenaryDbFactory.hpp"
 
 static std::unique_ptr<MercenaryDb> mercenaryDb;
 
@@ -120,8 +121,13 @@ void mapif_parse_mercenary_save(int32 fd, struct s_mercenary* merc)
 
 int32 inter_mercenary_sql_init(void)
 {
-	mercenaryDb = std::make_unique<MercenaryDbSql>(std::make_unique<SqlHandle>(*sql_handle),
-		schema_config.mercenary_db, schema_config.mercenary_owner_db, schema_config.skillcooldown_mercenary_db);
+	mercenaryDb = makeMercenaryDb(
+		characterDatabases.mercenary,
+		characterDatabases.mercenary == DatabaseBackend::Sql ? std::make_unique<SqlHandle>(*sql_handle) : nullptr,
+		characterDatabases.connection,
+		schema_config.mercenary_db,
+		schema_config.mercenary_owner_db,
+		schema_config.skillcooldown_mercenary_db);
 	return 0;
 }
 void inter_mercenary_sql_final(void)

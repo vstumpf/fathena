@@ -10,6 +10,7 @@ struct CharacterDatabases {
 	DatabaseBackend clan = DatabaseBackend::Sql;
 	DatabaseBackend pet = DatabaseBackend::Sql;
 	DatabaseBackend achievement = DatabaseBackend::Sql;
+	DatabaseBackend mercenary = DatabaseBackend::Sql;
 	BoostMySqlConnection* connection = nullptr;
 };
 extern CharacterDatabases characterDatabases;
