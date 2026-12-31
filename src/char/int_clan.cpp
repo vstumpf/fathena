@@ -17,7 +17,8 @@
 #include "char.hpp"
 #include "char_mapif.hpp"
 #include "inter.hpp"
-#include "clandb/ClanDbSql.hpp"
+#include "CharacterDatabases.hpp"
+#include "clandb/ClanDbFactory.hpp"
 
 static std::unique_ptr<ClanDb> clanDb;
 static std::unordered_map<int32, std::shared_ptr<struct clan>> clanCache;
@@ -162,7 +163,9 @@ int32 inter_clan_parse_frommap( int32 fd ){
 
 // Initialize clan sql
 int32 inter_clan_init(void){
-	clanDb = std::make_unique<ClanDbSql>(std::make_unique<SqlHandle>(*sql_handle), schema_config.clan_table,
+	clanDb = makeClanDb(characterDatabases.clan,
+        characterDatabases.clan == DatabaseBackend::Sql ? std::make_unique<SqlHandle>(*sql_handle) : nullptr,
+        characterDatabases.connection, schema_config.clan_table,
 		schema_config.clan_alliance_table, schema_config.char_db);
 
 	std::vector<int32> clan_ids;

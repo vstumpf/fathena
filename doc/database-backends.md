@@ -73,3 +73,4 @@ Invalid settings or selecting Boost without build support prevent startup.
 
 - `elemental_db_backend`
 - `quest_db_backend`
+- `clan_db_backend`
