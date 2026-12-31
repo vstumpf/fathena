@@ -15,15 +15,21 @@
 #include "char.hpp"
 #include "inter.hpp"
 
-#include "petdb/PetDbSql.hpp"
+#include "CharacterDatabases.hpp"
+#include "petdb/PetDbFactory.hpp"
 #include "PetHandlers.hpp"
 
 static std::unique_ptr<PetDb> petDb;
 int32 mapif_load_pet(int32 fd, uint32 account_id, uint32 char_id, int32 pet_id);
 
 int32 inter_pet_sql_init(void) {
-	petDb = std::make_unique<PetDbSql>(std::make_unique<SqlHandle>(*sql_handle), schema_config.pet_db,
-									   schema_config.inventory_db, schema_config.cart_db);
+	petDb =
+		makePetDb(characterDatabases.pet,
+				  characterDatabases.pet == DatabaseBackend::Sql ? std::make_unique<SqlHandle>(*sql_handle) : nullptr,
+				  characterDatabases.connection,
+				  schema_config.pet_db,
+				  schema_config.inventory_db,
+				  schema_config.cart_db);
 	return 0;
 }
 

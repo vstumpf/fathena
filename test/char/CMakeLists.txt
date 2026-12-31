@@ -27,3 +27,7 @@ endif()
 if(ENABLE_DB_INTEGRATION_TESTS)
     add_database_contract_test(ClanDbContract clandb)
 endif()
+
+if(ENABLE_DB_INTEGRATION_TESTS)
+    add_database_contract_test(PetDbContract petdb)
+endif()
