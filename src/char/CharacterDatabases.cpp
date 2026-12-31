@@ -21,6 +21,7 @@ struct Selection {
 	std::optional<DatabaseBackend> overrideBackend;
 };
 Selection selections[] = {
+	{"achievement", characterDatabases.achievement, {}},
 	{"pet", characterDatabases.pet, {}},
 	{"clan", characterDatabases.clan, {}},
 	{"quest", characterDatabases.quest, {}},

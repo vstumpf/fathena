@@ -21,7 +21,7 @@ check() {
     start "$4" || { cat "$work/log"; exit 1; }
     grep -q 'char-server is ready' "$work/log"
     grep -q "elemental database backend: $expected" "$work/log"
-    for module in elemental pet clan quest; do
+    for module in elemental achievement pet clan quest; do
         if [[ $module != elemental ]]; then
             grep -q "$module database backend: $default" "$work/log"
         fi
