@@ -21,7 +21,7 @@ check() {
     start "$4" || { cat "$work/log"; exit 1; }
     grep -q 'char-server is ready' "$work/log"
     grep -q "elemental database backend: $expected" "$work/log"
-    for module in elemental; do
+    for module in elemental quest; do
         if [[ $module != elemental ]]; then
             grep -q "$module database backend: $default" "$work/log"
         fi
@@ -40,4 +40,8 @@ if [[ ${1:-} == legacy ]]; then
 fi
 check boost_mysql boost_mysql 1 'char_server_backend: boost_mysql'
 check sql boost_mysql 1 'elemental_db_backend: boost_mysql'
-check boost_mysql sql 0 $'char_server_backend: boost_mysql\nelemental_db_backend: sql'
+check boost_mysql sql 1 $'char_server_backend: boost_mysql\nelemental_db_backend: sql'
+start $'elemental_db_backend: sql\nquest_db_backend: boost_mysql'
+grep -q 'elemental database backend: sql' "$work/log"
+grep -q 'quest database backend: boost_mysql' "$work/log"
+grep -q 'char-server is ready' "$work/log"

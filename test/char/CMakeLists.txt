@@ -19,3 +19,7 @@ add_char_db_test(questdb QuestDbSql_test)
 if(ENABLE_DB_INTEGRATION_TESTS)
     add_database_contract_test(ElementalDbContract elementaldb)
 endif()
+
+if(ENABLE_DB_INTEGRATION_TESTS)
+    add_database_contract_test(QuestDbContract questdb)
+endif()

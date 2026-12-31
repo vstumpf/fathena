@@ -12,12 +12,15 @@
 #include "QuestReconciliation.hpp"
 #include "char.hpp"
 #include "inter.hpp"
-#include "questdb/QuestDbSql.hpp"
+#include "CharacterDatabases.hpp"
+#include "questdb/QuestDbFactory.hpp"
 
 static std::unique_ptr<QuestDb> questDb;
 
 void inter_quest_sql_init() {
-	questDb = std::make_unique<QuestDbSql>(std::make_unique<SqlHandle>(*sql_handle), schema_config.quest_db);
+	questDb = makeQuestDb(characterDatabases.quest,
+        characterDatabases.quest == DatabaseBackend::Sql ? std::make_unique<SqlHandle>(*sql_handle) : nullptr,
+        characterDatabases.connection, schema_config.quest_db);
 }
 
 void inter_quest_sql_final() {
