@@ -1,0 +1,72 @@
+name: Account database compatibility
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/account-database.yml'
+      - 'CMakeLists.txt'
+      - 'vcpkg*.json'
+      - 'src/common/**'
+      - 'src/login/**'
+      - 'test/login/**'
+      - 'sql-files/main.sql'
+
+permissions:
+  contents: read
+
+jobs:
+  accounts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            preset: ci-test-linux
+            boost: 'OFF'
+          - os: ubuntu-24.04
+            preset: ci-test-linux
+            boost: 'ON'
+            image: mysql:8.4
+          - os: ubuntu-24.04
+            preset: ci-test-linux
+            boost: 'ON'
+            image: mariadb:11.4
+            vip: 'ON'
+          - os: macos-15
+            preset: ci-test-macos
+            boost: 'ON'
+          - os: windows-latest
+            preset: ci-test-win
+            boost: 'ON'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - if: runner.os == 'macOS'
+        run: brew install mysql
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y libmysqlclient-dev
+      - uses: lukka/get-cmake@latest
+      - uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: 3rdparty/vcpkg
+          vcpkgJsonGlob: vcpkg.json
+      - name: Configure
+        run: >-
+          cmake --preset ${{ matrix.preset }}
+          -DENABLE_BOOST_MYSQL=${{ matrix.boost }}
+          -DENABLE_DB_INTEGRATION_TESTS=${{ matrix.image && 'ON' || 'OFF' }}
+          -DENABLE_VIP=${{ matrix.vip || 'OFF' }}
+      - name: Build servers
+        run: cmake --build build --config Debug --parallel 2 --target login-server char-server
+      - name: Run unit tests
+        if: runner.os == 'Linux'
+        run: |
+          cmake --build build --parallel 2 --target tests
+          ctest --test-dir build -LE database --output-on-failure
+      - name: Test both account backends
+        if: matrix.image
+        run: |
+          cmake --build build --parallel 2 --target AccountDbContract_test
+          bash test/login/accountdb/run-contract.sh ${{ matrix.image }}

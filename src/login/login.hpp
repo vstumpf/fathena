@@ -12,6 +12,7 @@
 #include <common/timer.hpp>
 #include <config/core.hpp>
 
+#include <common/ISqlHandle.hpp>
 #include "accountdb/AccountDb.hpp"
 #include "ipbandb/IpBanDb.hpp"
 
@@ -141,7 +142,8 @@ extern struct Login_Config login_config;
 int32 login_msg_config_read(const char *cfgName);
 const char* login_msg_txt(int32 msg_number);
 void login_do_final_msg(void);
-bool login_config_read(const char* cfgName, bool normal);
+struct AccountDbConfig;
+bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts = nullptr);
 
 /// Online User Database [Wizputer]
 struct online_login_data {

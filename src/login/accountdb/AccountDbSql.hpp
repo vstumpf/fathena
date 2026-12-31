@@ -13,19 +13,15 @@
 #include "AccountDb.hpp"
 #include "MmoAccount.hpp"
 
-class AccountDbSql : public AccountDb {
+#include "AccountDbConfig.hpp"
+
+class AccountDbSql final : public AccountDb {
 public:
 	// Destroys this database, releasing all allocated memory (including itself).
 	~AccountDbSql();
 
-	bool init(std::unique_ptr<ISqlHandle> sqlHandle) override;
-
-	// Sets a property in this database.
-	//
-	// @param key Property name
-	// @param value Property value
-	// @return true if successful
-	bool setProperty(std::string_view key, std::string_view value) override;
+	explicit AccountDbSql(std::unique_ptr<ISqlHandle> sql, AccountDbConfig config = {});
+	bool init() override;
 
 	// Creates a new account in this database.
 	// If acc->account_id is not -1, the provided value will be used.
@@ -82,19 +78,8 @@ public:
 
 private:
 	std::unique_ptr<ISqlHandle> accounts_{nullptr}; // SQL handle accounts storage
-	std::string db_hostname_{"127.0.0.1"};
-	uint16 db_port_{3306};
-	std::string db_username_{"ragnarok"};
-	std::string db_password_{""};
-	std::string db_database_{"ragnarok"};
-	std::string codepage_{""};
-	// other settings
-	bool case_sensitive_{false};
-	// table name
-	std::string account_table_{"login"};
-	std::string global_acc_reg_num_table_{"global_acc_reg_num"};
-	std::string global_acc_reg_str_table_{"global_acc_reg_str"};
-
-	bool load(MmoAccount& acc, uint32 account_id);
+	AccountDbConfig config_;
+bool initialized_{false};
+ bool load(MmoAccount& acc, uint32 account_id);
 	bool save(const MmoAccount& acc, bool is_new);
 };

@@ -3,6 +3,10 @@
     "gtest"
   ],
   "features": {
+    "boost-mysql": {
+      "description": "Boost.MySQL database implementations",
+      "dependencies": ["boost-mysql"]
+    },
     "pcre": {
       "description": "NPC chat patterns and preg_match",
       "dependencies": ["pcre2"]

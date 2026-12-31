@@ -11,23 +11,27 @@ using ::testing::InSequence;
 
 class AccountDbSqlTest : public ::testing::Test {
 public:
-    AccountDbSql db;
+    AccountDbConfig config;
 
     bool didInit{false};
+    std::unique_ptr<AccountDbSql> db;
     std::unique_ptr<MockSqlHandle> mockSqlHandle{std::make_unique<MockSqlHandle>()};
 
-    void dbInit() {
-        db.setProperty("login_server_ip", "127.0.0.1");
-        db.setProperty("login_server_port", "3306");
-        db.setProperty("login_server_id", "test_user");
-        db.setProperty("login_server_pw", "test_password");
-        db.setProperty("login_server_db", "test_db");
-        db.setProperty("login_server_account_db", "test_account_table");
-        db.setProperty("login_server_global_acc_reg_str_table", "test_global_acc_reg_str");
-        db.setProperty("login_server_global_acc_reg_num_table", "test_global_acc_reg_num");
-        db.setProperty("login_codepage", "utf8");
-        db.setProperty("login_case_sensitive", "1");
+    void SetUp() override {
+        config.setProperty("login_server_ip", "127.0.0.1");
+        config.setProperty("login_server_port", "3306");
+        config.setProperty("login_server_id", "test_user");
+        config.setProperty("login_server_pw", "test_password");
+        config.setProperty("login_server_db", "test_db");
+        config.setProperty("login_server_account_db", "test_account_table");
+        config.setProperty("login_server_global_acc_reg_str_table", "test_global_acc_reg_str");
+        config.setProperty("login_server_global_acc_reg_num_table", "test_global_acc_reg_num");
+        config.setProperty("login_codepage", "utf8");
+        config.setProperty("login_case_sensitive", "1");
 
+    }
+
+    void dbInit() {
         EXPECT_CALL(*mockSqlHandle, connect(StrEq("test_user"), StrEq("test_password"), StrEq("127.0.0.1"), 3306, StrEq("test_db")))
             .WillOnce(::testing::Return(SQL_SUCCESS));
 
@@ -45,7 +49,8 @@ public:
                 return SQL_SUCCESS;
             }));
 
-        didInit = db.init(std::move(mockSqlHandle));
+        db = std::make_unique<AccountDbSql>(std::move(mockSqlHandle), config);
+        didInit = db->init();
     }
 };
 
@@ -54,17 +59,6 @@ TEST_F(AccountDbSqlTest, InitTest) {
 }
 
 TEST_F(AccountDbSqlTest, InitTestFailConnect) {
-    db.setProperty("login_server_ip", "127.0.0.1");
-    db.setProperty("login_server_port", "3306");
-    db.setProperty("login_server_id", "test_user");
-    db.setProperty("login_server_pw", "test_password");
-    db.setProperty("login_server_db", "test_db");
-    db.setProperty("login_server_account_db", "test_account_table");
-    db.setProperty("login_server_global_acc_reg_str_table", "test_global_acc_reg_str");
-    db.setProperty("login_server_global_acc_reg_num_table", "test_global_acc_reg_num");
-    db.setProperty("login_codepage", "utf8");
-    db.setProperty("login_case_sensitive", "1");
-
     EXPECT_CALL(*mockSqlHandle, connect(StrEq("test_user"), StrEq("test_password"), StrEq("127.0.0.1"), 3306, StrEq("test_db")))
         .WillOnce(::testing::Return(SQL_ERROR));
 
@@ -76,22 +70,12 @@ TEST_F(AccountDbSqlTest, InitTestFailConnect) {
             return SQL_SUCCESS;
         }));
 
-    didInit = db.init(std::move(mockSqlHandle));
+    db = std::make_unique<AccountDbSql>(std::move(mockSqlHandle), config);
+    didInit = db->init();
     EXPECT_FALSE(didInit);
 }
 
 TEST_F(AccountDbSqlTest, InitTestFailEncoding) {
-    db.setProperty("login_server_ip", "127.0.0.1");
-    db.setProperty("login_server_port", "3306");
-    db.setProperty("login_server_id", "test_user");
-    db.setProperty("login_server_pw", "test_password");
-    db.setProperty("login_server_db", "test_db");
-    db.setProperty("login_server_account_db", "test_account_table");
-    db.setProperty("login_server_global_acc_reg_str_table", "test_global_acc_reg_str");
-    db.setProperty("login_server_global_acc_reg_num_table", "test_global_acc_reg_num");
-    db.setProperty("login_codepage", "utf8");
-    db.setProperty("login_case_sensitive", "1");
-
     EXPECT_CALL(*mockSqlHandle, connect(StrEq("test_user"), StrEq("test_password"), StrEq("127.0.0.1"), 3306, StrEq("test_db")))
         .WillOnce(::testing::Return(SQL_SUCCESS));
 
@@ -109,7 +93,8 @@ TEST_F(AccountDbSqlTest, InitTestFailEncoding) {
             return SQL_SUCCESS;
         }));
 
-    didInit = db.init(std::move(mockSqlHandle));
+    db = std::make_unique<AccountDbSql>(std::move(mockSqlHandle), config);
+    didInit = db->init();
     EXPECT_TRUE(didInit);
 }
 
@@ -119,7 +104,7 @@ TEST_F(AccountDbSqlTest, DisableWebToken) {
 
     dbInit();
 
-    EXPECT_TRUE(db.disableWebToken(1234));
+    EXPECT_TRUE(db->disableWebToken(1234));
 }
 
 TEST_F(AccountDbSqlTest, TestCreate) {
@@ -274,7 +259,7 @@ TEST_F(AccountDbSqlTest, TestCreate) {
         .WillOnce(::testing::Return(std::move(mockStatement)));
 
     dbInit();
-    EXPECT_TRUE(db.create(acc));
+    EXPECT_TRUE(db->create(acc));
 }
 
 
@@ -405,7 +390,7 @@ TEST_F(AccountDbSqlTest, TestSave) {
         .WillOnce(::testing::Return(std::move(mockStatement)));
 
     dbInit();
-    EXPECT_TRUE(db.save(acc));
+    EXPECT_TRUE(db->save(acc));
 }
 
 TEST_F(AccountDbSqlTest, TestLoadFromUsername) {
@@ -435,6 +420,7 @@ TEST_F(AccountDbSqlTest, TestLoadFromUsername) {
 
     {
         InSequence seq;
+        EXPECT_CALL(*mockSqlHandle, escapeString("testuser")).WillOnce(::testing::Return("testuser"));
 
         EXPECT_CALL(*mockSqlHandle, MOCKquery(StrEq(
             "SELECT `account_id` FROM `test_account_table` WHERE `userid` = BINARY 'testuser'"
@@ -481,7 +467,7 @@ TEST_F(AccountDbSqlTest, TestLoadFromUsername) {
     }
     
     dbInit();
-    EXPECT_TRUE(db.loadFromUsername(acc, "testuser"));
+    EXPECT_TRUE(db->loadFromUsername(acc, "testuser"));
     EXPECT_EQ(acc.account_id, 2123456);
     EXPECT_STREQ(acc.userid, "testuser");
     EXPECT_STREQ(acc.pass, "testpass");
@@ -501,4 +487,51 @@ TEST_F(AccountDbSqlTest, TestLoadFromUsername) {
     EXPECT_EQ(acc.vip_time, 0);
     EXPECT_EQ(acc.old_group, 0);
 #endif // VIP_ENABLE
+}
+
+TEST_F(AccountDbSqlTest, Uninitialized) {
+    EXPECT_CALL(*mockSqlHandle, MOCKquery(testing::_)).Times(0);
+    AccountDbSql unused(std::move(mockSqlHandle));
+}
+
+TEST_F(AccountDbSqlTest, FailedStartupCleanup) {
+    EXPECT_CALL(*mockSqlHandle, connect(testing::_,testing::_,testing::_,testing::_,testing::_))
+        .WillOnce(testing::Return(SQL_SUCCESS));
+    EXPECT_CALL(*mockSqlHandle, MOCKquery(testing::_)).WillOnce(testing::Return(SQL_ERROR));
+    AccountDbSql failed(std::move(mockSqlHandle));
+    EXPECT_FALSE(failed.init());
+}
+
+TEST_F(AccountDbSqlTest, FailedShutdownCleanup) {
+    auto* handle = mockSqlHandle.get();
+    dbInit();
+    EXPECT_CALL(*handle, MOCKquery(StrEq("UPDATE `test_account_table` SET `web_auth_token` = NULL")))
+        .WillOnce(testing::Return(SQL_ERROR));
+    EXPECT_CALL(*handle, showDebug_(testing::_, testing::_));
+    db.reset();
+}
+
+TEST_F(AccountDbSqlTest, TokenRetriesAreBounded) {
+    auto* handle = mockSqlHandle.get();
+    dbInit();
+    EXPECT_CALL(*handle, MOCKquery(testing::StartsWith("SELECT SHA2"))).WillOnce(testing::Return(SQL_SUCCESS));
+    EXPECT_CALL(*handle, MOCKquery(testing::HasSubstr("LEFT("))).Times(21).WillRepeatedly(testing::Return(SQL_ERROR));
+    EXPECT_CALL(*handle, getError()).Times(20).WillRepeatedly(testing::Return(1062));
+    MmoAccount account{};
+    EXPECT_FALSE(db->refreshWebToken(account));
+}
+
+TEST_F(AccountDbSqlTest, SignedBigint) {
+    auto* handle = mockSqlHandle.get();
+    dbInit();
+    EXPECT_CALL(*handle, MOCKquery(testing::StartsWith("SELECT"))).WillOnce(testing::Return(SQL_SUCCESS));
+    EXPECT_CALL(*handle, nextRow()).WillOnce(testing::Return(SQL_SUCCESS)).WillOnce(testing::Return(SQL_NO_DATA));
+    EXPECT_CALL(*handle, getData(testing::_, testing::_, nullptr))
+        .WillRepeatedly(Invoke([](size_t col, char** data, size_t*) {
+            *data = const_cast<char*>(col == 0 ? "key" : col == 1 ? "1" : "-4294967299");
+            return SQL_SUCCESS;
+        }));
+    auto rows = db->loadGlobalAccRegNum(1);
+    ASSERT_EQ(rows.size(), 1);
+    EXPECT_EQ(rows.front().value, static_cast<uint64>(-4294967299LL));
 }

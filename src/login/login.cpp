@@ -29,7 +29,7 @@
 #include "loginclif.hpp"
 #include "logincnslif.hpp"
 #include "loginlog.hpp"
-#include "accountdb/AccountDbSql.hpp"
+#include "accountdb/AccountDbFactory.hpp"
 #include "ipbandb/IpBanDbSql.hpp"
 
 using namespace rathena;
@@ -661,8 +661,8 @@ int32 login_lan_config_read(const char *lancfgName) {
  * @param normal: Config read normally when server started
  * @return True:success, Fals:failure (file not found|readable)
  */
-bool login_config_read(const char* cfgName, bool normal) {
-	char line[1024], w1[32], w2[1024];
+bool login_config_read(const char* cfgName, bool normal, AccountDbConfig* accounts) {
+	char line[1024], w1[64], w2[1024];
 	FILE* fp = fopen(cfgName, "r");
 	if (fp == nullptr) {
 		ShowError("Configuration file (%s) not found.\n", cfgName);
@@ -672,7 +672,7 @@ bool login_config_read(const char* cfgName, bool normal) {
 		if (line[0] == '/' && line[1] == '/')
 			continue;
 
-		if (sscanf(line, "%31[^:]: %1023[^\r\n]", w1, w2) < 2)
+		if (sscanf(line, "%63[^:]: %1023[^\r\n]", w1, w2) < 2)
 			continue;
 
 		// Config that loaded only when server started, not by reloading config file
@@ -797,11 +797,11 @@ bool login_config_read(const char* cfgName, bool normal) {
 		}
 #endif
 		else if(!strcmpi(w1, "import"))
-			login_config_read(w2, normal);
+			login_config_read(w2, normal, accounts);
 		else {// try the account engines
 			if (!normal)
 				continue;
-			if (getAccountDb() && getAccountDb()->setProperty(w1, w2))
+			if (accounts && accounts->setProperty(w1, w2))
 				continue;
 			// try others
 			ipban_config_read(w1, w2);
@@ -921,11 +921,15 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 	cli_get_options(argc,argv);
 
 	// initialize engine
-	// TODO: Use a factory to determine which AccountDb implementation to use
-	accountDb_ = std::make_unique<AccountDbSql>();
+	AccountDbConfig accounts;
 	ipbanDb_ = std::make_unique<IpBanDbSql>();
 
-	login_config_read(LOGIN_CONF_NAME, true);
+	login_config_read(LOGIN_CONF_NAME, true, &accounts);
+	accountDb_ = makeAccountDb(accounts);
+	if (!accountDb_ || !accountDb_->init()) {
+		ShowFatalError("Failed to initialize account database.\n");
+		return false;
+	}
 	msg_config_read(LOGIN_MSG_CONF_NAME);
 	login_lan_config_read(LAN_CONF_NAME);
 	//end config
@@ -952,17 +956,6 @@ bool LoginServer::initialize( int32 argc, char* argv[] ){
 	add_timer_func_list(login_vip_timeout_timer, "login_vip_timeout_timer");
 #endif // VIP_ENABLE
 	add_timer_interval(gettick() + 600*1000, login_online_data_cleanup, 0, 0, 600*1000);
-
-	// Account database init
-	if (accountDb_ == nullptr) {
-		ShowFatalError("do_init: account engine not found.\n");
-		return false;
-	} else {
-		if (!accountDb_->init(std::make_unique<SqlHandle>())) {
-			ShowFatalError("do_init: Failed to initialize account engine.\n");
-			return false;
-		}
-	}
 
 	// Make sure ipban engine is initialized
 	if (ipbanDb_ == nullptr) {

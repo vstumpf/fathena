@@ -5,6 +5,11 @@ if(WITH_PCRE)
     list(APPEND VCPKG_MANIFEST_FEATURES "pcre")
 endif()
 
+option(ENABLE_BOOST_MYSQL "Enable Boost.MySQL database implementations" OFF)
+if(ENABLE_BOOST_MYSQL)
+    list(APPEND VCPKG_MANIFEST_FEATURES "boost-mysql")
+endif()
+
 project(rAthena)
 
 # Configure CMake Modules
@@ -28,6 +33,10 @@ option(ENABLE_BUILDBOT "Enable extra buildbot code (default=OFF)" OFF)
 option(ENABLE_SOCKET_EPOLL "Use epoll instead of select (default=OFF)" OFF)
 option(ENABLE_VIP "Enable VIP system (default=OFF)" OFF)
 option(ENABLE_TESTS "Enable tests (default=OFF)" OFF)
+option(ENABLE_DB_INTEGRATION_TESTS "Enable database integration tests" OFF)
+if(ENABLE_DB_INTEGRATION_TESTS)
+    set(ENABLE_TESTS ON)
+endif()
 option(ENABLE_ASAN "Enable Address Sanitizer (default=OFF)" OFF)
 
 
