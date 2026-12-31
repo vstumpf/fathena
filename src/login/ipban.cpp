@@ -16,10 +16,8 @@
 #include "login.hpp"
 #include "loginlog.hpp"
 
-
 static int32 cleanup_timer_id = INVALID_TIMER;
 static bool ipban_inited = false;
-
 
 //early declaration
 TIMER_FUNC(ipban_cleanup);
@@ -30,12 +28,10 @@ TIMER_FUNC(ipban_cleanup);
  * @return true if found or error, false if not in list
  */
 bool ipban_check(uint32 ip) {
-
 	if( !login_config.ipban )
 		return false;// ipban disabled
 
 	return getIpBanDb()->fetch(ip);
-	return true;
 }
 
 /**
@@ -114,7 +110,6 @@ bool ipban_config_read(const char* key, const char* value) {
 	return false;// not found
 }
 
-
 /// Constructor destructor
 
 /**
@@ -122,7 +117,6 @@ bool ipban_config_read(const char* key, const char* value) {
  * Launched at login-serv start, create db or other long scope variable here.
  */
 bool ipban_init(void) {
-
 	if( !login_config.ipban )
 		return true;
 

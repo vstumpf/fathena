@@ -37,14 +37,15 @@ bool IpBanDbBoostMySql::fetch(uint32 ip) {
 }
 bool IpBanDbBoostMySql::create(uint32 ip, int32 durationMinutes, std::string_view reason) {
 	return connection_ && connection_->run([&](auto& db) {
+		if (!insert_.valid() || generation_ != connection_->generation()) {
+			insert_ = db.prepare_statement(mysql::format_sql(
+				db.format_opts().value(),
+				"INSERT INTO {:i} (`list`,btime,rtime,reason) VALUES (?,NOW(),NOW() + INTERVAL ? MINUTE,?)",
+				table_));
+			generation_ = connection_->generation();
+		}
 		mysql::results result;
-		db.execute(mysql::with_params(
-					   "INSERT INTO {:i} (`list`,btime,rtime,reason) VALUES ({},NOW(),NOW() + INTERVAL {} MINUTE,{})",
-					   table_,
-					   IpBanPatterns(ip).third,
-					   durationMinutes,
-					   reason),
-				   result);
+		db.execute(insert_.bind(IpBanPatterns(ip).third, durationMinutes, reason), result);
 		return true;
 	});
 }

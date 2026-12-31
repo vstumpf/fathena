@@ -17,4 +17,6 @@ public:
 private:
 	std::unique_ptr<BoostMySqlConnection> connection_;
 	std::string table_;
+	boost::mysql::statement insert_;
+	std::size_t generation_{};
 };
