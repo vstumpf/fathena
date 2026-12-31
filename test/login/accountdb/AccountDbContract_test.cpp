@@ -10,7 +10,7 @@
 #include <login/accountdb/AccountDbFactory.hpp>
 
 namespace {
-class AccountDbContractTest : public testing::TestWithParam<AccountDbBackend> {
+class AccountDbContractTest : public testing::TestWithParam<DatabaseBackend> {
 protected:
 	AccountDbConfig config;
 	std::unique_ptr<MYSQL, decltype(&mysql_close)> observer{mysql_init(nullptr), mysql_close};
@@ -224,7 +224,7 @@ TEST_P(AccountDbContractTest, AtomicRemoval) {
 }
 #ifdef ENABLE_BOOST_MYSQL
 TEST_P(AccountDbContractTest, SessionRecovery) {
-	if (GetParam() != AccountDbBackend::BoostMySql) {
+	if (GetParam() != DatabaseBackend::BoostMySql) {
 		GTEST_SKIP();
 	}
 	auto a = account();
@@ -241,7 +241,7 @@ TEST_P(AccountDbContractTest, SessionRecovery) {
 	EXPECT_EQ(scalar("SELECT logincount FROM contract_login"), "8");
 }
 TEST_P(AccountDbContractTest, SocketAndEncoding) {
-	if (GetParam() != AccountDbBackend::BoostMySql || !std::getenv("FATHENA_TEST_SOCKET")) {
+	if (GetParam() != DatabaseBackend::BoostMySql || !std::getenv("FATHENA_TEST_SOCKET")) {
 		GTEST_SKIP();
 	}
 	config.socket = std::getenv("FATHENA_TEST_SOCKET");
@@ -254,10 +254,10 @@ TEST_P(AccountDbContractTest, SocketAndEncoding) {
 #endif
 INSTANTIATE_TEST_SUITE_P(Backends,
 						 AccountDbContractTest,
-						 testing::Values(AccountDbBackend::Sql
+						 testing::Values(DatabaseBackend::Sql
 #ifdef ENABLE_BOOST_MYSQL
 										 ,
-										 AccountDbBackend::BoostMySql
+										 DatabaseBackend::BoostMySql
 #endif
 										 ));
 } // namespace
