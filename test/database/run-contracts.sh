@@ -32,4 +32,9 @@ export FATHENA_TEST_PORT
 export FATHENA_TEST_SOCKET="$work/socket/mysqld.sock"
 ctest --test-dir "$build" -L database --no-tests=error --output-on-failure
 
+if [[ ${3:-} == legacy ]]; then
+    bash "$(dirname "$0")/run-char-startup.sh" legacy
+    exit 0
+fi
 bash "$(dirname "$0")/run-login-startup.sh"
+bash "$(dirname "$0")/run-char-startup.sh"

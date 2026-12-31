@@ -15,3 +15,7 @@ add_char_db_test(elementaldb ElementalDbSql_test)
 add_char_db_test(mercenarydb MercenaryDbSql_test)
 add_char_db_test(petdb PetDbSql_test)
 add_char_db_test(questdb QuestDbSql_test)
+
+if(ENABLE_DB_INTEGRATION_TESTS)
+    add_database_contract_test(ElementalDbContract elementaldb)
+endif()

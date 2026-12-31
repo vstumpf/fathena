@@ -28,6 +28,8 @@ jobs:
           - os: ubuntu-24.04
             preset: ci-test-linux
             boost: 'OFF'
+            image: mysql:8.4
+            mode: legacy
           - os: ubuntu-24.04
             preset: ci-test-linux
             boost: 'ON'
@@ -74,4 +76,4 @@ jobs:
         if: matrix.image
         run: |
           cmake --build build --parallel 2 --target database-tests
-          bash test/database/run-contracts.sh ${{ matrix.image }}
+          bash test/database/run-contracts.sh ${{ matrix.image }} build ${{ matrix.mode }}
